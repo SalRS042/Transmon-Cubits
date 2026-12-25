@@ -2,8 +2,8 @@ import TFGLean.Basic
 import Mathlib
 
 /-
-Per a fer una demostració rigurosa del TFG, el primer que farem serà definir el
-hamiltonià del transmon, on hem de tindre en compte que les variables són complexes.
+El primer que farem serà definir el hamiltonià del transmon, 
+on hem de tindre en compte que les variables són complexes.
 
 Tenim un hamiltonià quàntic, que és el hamiltonià del Transmon. Abans d'escriure'l
 hem de definir la base de la càrrega, en la que està escrit H, i després l'operador
