@@ -2,6 +2,12 @@ import TFGLean.Basic
 import Mathlib
 
 /-
+Salvador A. Rivas Sastre
+
+Papà i mamà.
+Nostre Senyor ens ampare.
+
+
 El primer que farem serà definir el hamiltonià del transmon, 
 on hem de tindre en compte que les variables són complexes.
 
