@@ -2042,32 +2042,7 @@ theorem det_tridiagonal2
   norm_num [A]
   ring
 
-theorem det_tridiagonal4 (a0 a1 a2 a3 t : ℂ) :
-    Matrix.det (fun i j : Fin 4 =>
-      if i = j then
-        if i = 0 then a0 else if i = 1 then a1 else if i = 2 then a2 else a3
-      else if (i : ℕ) + 1 = (j : ℕ) ∨ (j : ℕ) + 1 = (i : ℕ) then t
-      else 0) =
-    a0 * a1 * a2 * a3 - t ^ 2 * a2 * a3 -
-      t ^ 2 * a0 * a3 - t ^ 2 * a0 * a1 + t ^ 4 := by
-  classical
-  let M : Matrix (Fin 4) (Fin 4) ℂ :=
-    !![a0, t, 0, 0;
-       t, a1, t, 0;
-       0, t, a2, t;
-       0, 0, t, a3]
-  have hM : (fun i j : Fin 4 =>
-      if i = j then
-        if i = 0 then a0 else if i = 1 then a1 else if i = 2 then a2 else a3
-      else if (i : ℕ) + 1 = (j : ℕ) ∨ (j : ℕ) + 1 = (i : ℕ) then t
-      else 0) = M := by
-    ext i j
-    fin_cases i <;> fin_cases j <;> simp [M]
-  rw [hM]
-  rw [Matrix.det_apply]
-  classical
-  norm_num [Fintype.sum_equiv, M]
-  <;> ring
+-- Desenvolupant-se ; Desarrollándose ; In progress
 
 
 end Espectre_Transmon
