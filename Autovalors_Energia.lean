@@ -2545,6 +2545,157 @@ theorem arrelsTransmon4_son_reals
   exact P4_arrel_es_real Ec Ej ng n z heval
 
 -- Vector propi no nul no pot tindre primera component nula
+
+theorem eigenvector_first_ne_zero
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (ψ : Estat4)
+    (hEj : Ej ≠ 0)
+    (hψ : ψ ≠ 0)
+    (heigen :
+      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
+    ψ 0 ≠ 0 := by
+  intro hzero
+  have hc : ((Ej / 2 : ℝ) : ℂ) ≠ 0 := by
+    norm_num [hEj]
+  have h0 := congrFun heigen 0
+  rw [Hamiltonia4_apply_zero] at h0
+  simp only [Pi.smul_apply, smul_eq_mul] at h0
+  simp [hzero] at h0
+  have hpsi1 : ψ 1 = 0 := by
+    rcases h0 with hEj0 | hpsi1
+    · exact False.elim (hEj hEj0)
+    · exact hpsi1
+  have h1 := congrFun heigen 1
+  rw [Hamiltonia4_apply_one] at h1
+  simp only [Pi.smul_apply, smul_eq_mul] at h1
+  simp [hzero, hpsi1] at h1
+  have hpsi2 : ψ 2 = 0 := by
+    rcases h1 with hEj0 | hpsi2
+    · exact False.elim (hEj hEj0)
+    · exact hpsi2
+  have h2 := congrFun heigen 2
+  rw [Hamiltonia4_apply_two] at h2
+  simp only [Pi.smul_apply, smul_eq_mul] at h2
+  simp [hpsi1, hpsi2] at h2
+  have hpsi3 : ψ 3 = 0 := by
+    rcases h2 with hEj0 | hpsi3
+    · exact False.elim (hEj hEj0)
+    · exact hpsi3
+  apply hψ
+  ext k
+  fin_cases k
+  · exact hzero
+  · exact hpsi1
+  · exact hpsi2
+  · exact hpsi3
+
+-- Lema de proporcionalitat
+theorem eigenvectors_proportional
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (ψ φ : Estat4)
+    (hEj : Ej ≠ 0)
+    (hψ : ψ ≠ 0)
+    (hψeig :
+      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
+    (hφeig :
+      Hamiltonia4 Ec Ej ng n φ = z • φ) :
+    ∃ c : ℂ, φ = c • ψ := by
+  have hψ0 :
+      ψ 0 ≠ 0 :=
+    eigenvector_first_ne_zero Ec Ej ng n z ψ hEj hψ hψeig
+
+  let c := φ 0 / ψ 0
+  let χ : Estat4 := φ - c • ψ
+
+  have hχeig :
+      Hamiltonia4 Ec Ej ng n χ = z • χ := by
+    simp only [χ, map_sub, map_smul]
+    rw [hφeig, hψeig]
+    simp only [smul_sub]
+    congr 1
+    ext k
+    simp only [Pi.smul_apply, smul_eq_mul]
+    ring
+
+  have hχ0 : χ 0 = 0 := by
+    simp [χ, c]
+    field_simp
+    <;> ring
+
+  have hχzero : χ = 0 := by
+    by_contra h
+    have := eigenvector_first_ne_zero
+      Ec Ej ng n z χ hEj h hχeig
+    exact this hχ0
+
+  refine ⟨c, ?_⟩
+  have : φ - c • ψ = 0 := hχzero
+  exact sub_eq_zero.mp this
+
+-- Unicitat vector propi
+theorem eigenvector_normalized_unique
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (ψ φ : Estat4)
+    (hEj : Ej ≠ 0)
+    (hψeig :
+      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
+    (hφeig :
+      Hamiltonia4 Ec Ej ng n φ = z • φ)
+    (hψ0 : ψ 0 = 1)
+    (hφ0 : φ 0 = 1) :
+    ψ = φ := by
+  obtain ⟨c, hc⟩ :=
+    eigenvectors_proportional
+      Ec Ej ng n z ψ φ hEj
+      (by
+        intro h
+        have := congrFun h 0
+        rw [hψ0] at this
+        norm_num at this)
+      hψeig hφeig
+  have hc0 := congrFun hc 0
+  simp only [Pi.smul_apply, smul_eq_mul] at hc0
+  rw [hψ0, hφ0] at hc0
+  simp at hc0
+  subst c
+  simpa using hc.symm
+
+-- Tot vector propi no nul es pot normalitzar
+theorem eigenvector_normalitzable
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (ψ : Estat4)
+    (hEj : Ej ≠ 0)
+    (hψ : ψ ≠ 0)
+    (heigen :
+      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
+    ∃ φ : Estat4,
+      Hamiltonia4 Ec Ej ng n φ = z • φ ∧
+      φ 0 = 1 := by
+  have hψ0 :
+      ψ 0 ≠ 0 :=
+    eigenvector_first_ne_zero
+      Ec Ej ng n z ψ hEj hψ heigen
+  refine ⟨(ψ 0)⁻¹ • ψ, ?_, ?_⟩
+  · calc
+      Hamiltonia4 Ec Ej ng n ((ψ 0)⁻¹ • ψ)
+          = (ψ 0)⁻¹ • Hamiltonia4 Ec Ej ng n ψ := by
+              exact map_smul (Hamiltonia4 Ec Ej ng n) _ _
+      _ = (ψ 0)⁻¹ • (z • ψ) := by
+            rw [heigen]
+      _ = z • ((ψ 0)⁻¹ • ψ) := by
+            ext k
+            simp only [Pi.smul_apply, smul_eq_mul]
+            ring
+  · simp [hψ0]
+
 -- EN PROGRÉS / EN PROGRESO / IN PROGRESS
 
 end Espectre_Transmon
