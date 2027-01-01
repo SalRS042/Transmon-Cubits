@@ -5604,8 +5604,6 @@ theorem familia_autovectors_matriu_ortonormal
 
 -- Tota arrel del polinomi característic
 -- és un dels quatre autovalors espectrals.
--- Tota arrel del polinomi característic
--- és un dels quatre autovalors espectrals.
 theorem arrelTransmon4_eq_autovalorEspectral
     (Ec Ej ng : ℝ)
     (n : ℤ)
@@ -5635,6 +5633,90 @@ theorem arrelTransmon4_eq_autovalorEspectral
     exact hprod hz
   obtain ⟨j, hj⟩ := hzero
   exact ⟨j, sub_eq_zero.mp hj⟩
+
+  -- Un nombre complex és arrel del polinomi característic
+-- si i només si és un dels quatre autovalors espectrals.
+theorem autovalorEspectral4_és_arrel_iff
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hEj : Ej ≠ 0)
+    (z : ℂ) :
+    (polinomiTransmon4 Ec Ej ng n).eval z = 0 ↔
+      ∃ j : Fin 4,
+        z = autovalorsEspectrals4 Ec Ej ng n j := by
+  constructor
+  · exact
+      arrelTransmon4_eq_autovalorEspectral
+        Ec Ej ng n hEj z
+  · rintro ⟨j, rfl⟩
+    exact autovalorEspectral4_es_arrel
+      Ec Ej ng n j
+
+-- Els quatre autovalors espectrals del transmon
+-- són diferents dos a dos quan Ej és no nul.
+theorem autovalorsEspectrals4_distints
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hEj : Ej ≠ 0)
+    (i j : Fin 4)
+    (hij : i ≠ j) :
+    autovalorsEspectrals4 Ec Ej ng n i ≠
+      autovalorsEspectrals4 Ec Ej ng n j := by
+  intro heq
+  have hinj :=
+    autovalorsEspectrals4_injective
+      Ec Ej ng n hEj
+  exact hij (hinj heq)
+
+-- El polinomi característic del transmon és separable
+-- quan el terme d'acoblament és no nul.
+theorem coprime_X_sub_C
+    (a b : ℂ)
+    (hab : a ≠ b) :
+    IsCoprime
+      (Polynomial.X - Polynomial.C a)
+      (Polynomial.X - Polynomial.C b) := by
+  let c : ℂ := (b - a)⁻¹
+  have hc : c * (b - a) = 1 := by
+    dsimp [c]
+    exact inv_mul_cancel₀ (sub_ne_zero.mpr hab.symm)
+  refine ⟨Polynomial.C c, -Polynomial.C c, ?_⟩
+  have h :
+      Polynomial.C c * (Polynomial.X - Polynomial.C a) +
+        -Polynomial.C c * (Polynomial.X - Polynomial.C b) =
+        Polynomial.C (c * (b - a)) := by
+    calc
+      _ = Polynomial.C c * Polynomial.X -
+          Polynomial.C (c * a) -
+          (Polynomial.C c * Polynomial.X -
+            Polynomial.C (c * b)) := by
+              simp only [mul_sub, neg_mul, Polynomial.C_mul]
+              abel
+      _ = Polynomial.C (-(c * a) + c * b) := by
+        simp only [Polynomial.C_add, Polynomial.C_neg]
+        ring
+      _ = Polynomial.C (c * (b - a)) := by
+        congr 1
+        ring
+  rw [h, hc]
+  simp
+
+theorem polinomiTransmon4_separable
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hEj : Ej ≠ 0) :
+    (polinomiTransmon4 Ec Ej ng n).Separable := by
+  rw [polinomiTransmon4_eq_prod_autovalors_fin
+    Ec Ej ng n hEj]
+  apply Polynomial.separable_prod
+  · intro i j hij
+    apply coprime_X_sub_C--factors_X_sub_C_coprime
+    intro heq
+    apply hij
+    exact autovalorsEspectrals4_injective
+      Ec Ej ng n hEj heq
+  · intro i
+    exact Polynomial.separable_X_sub_C
 
 -- EN PROGRÉS / EN PROGRESO / IN PROGRESS
 
