@@ -13,7 +13,6 @@ Nostre Senyor ens Ampare
 -/
 
 namespace Espectre_Transmon
-open Espectre_Transmon
 
 -- Espai vectorial complex de quatre components.
 abbrev Estat4 := Fin 4 → ℂ
@@ -242,6 +241,202 @@ theorem Hamiltonia4_selfAdjoint (Ec Ej ng : ℝ) (n : ℤ) (ψ φ : Estat4) :
   simp_rw [Hamiltonia4_eq_matrix]
   exact Hamiltonia4Matrix_selfAdjoint Ec Ej ng n ψ φ
 
+-- El polinomi característic del transmon és separable
+-- quan el terme d'acoblament és no nul.
+noncomputable def matriuHamiltonia4
+    (Ec Ej ng : ℝ) (n : ℤ) :
+    Matrix (Fin 4) (Fin 4) ℂ :=
+  LinearMap.toMatrix'
+    (Hamiltonia4 Ec Ej ng n)
+
+-- El polinomi característic del transmon és separable
+-- quan el terme d'acoblament és no nul.
+theorem matriuHamiltonia4_hermitian
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (matriuHamiltonia4 Ec Ej ng n).IsHermitian := by
+  rw [Matrix.IsHermitian]
+  apply Matrix.ext
+  intro i j
+  simp only [Matrix.conjTranspose_apply,
+    matriuHamiltonia4,
+    LinearMap.toMatrix'_apply,
+    Hamiltonia4]
+  fin_cases i <;> fin_cases j <;>
+    simp [Complex.conj_ofReal]
+
+-- Els elements diagonals de la matriu Hamiltoniana
+-- són exactament les energies diagonals del model.
+theorem matriuHamiltonia4_diagonal_eq
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (i : Fin 4) :
+    (matriuHamiltonia4 Ec Ej ng n) i i =
+      (energiaDiagonal Ec ng n i : ℂ) := by
+  simp only [matriuHamiltonia4, LinearMap.toMatrix'_apply]
+  simp only [Hamiltonia4, Pi.single]
+  fin_cases i <;>
+    norm_num [Pi.single, Function.update, Hamiltonia4]
+
+-- Les entrades d'una matriu hermítica satisfan
+-- Aᵢⱼ = conj(Aⱼᵢ).
+theorem matriuHamiltonia4_entry_conj
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (i j : Fin 4) :
+    (matriuHamiltonia4 Ec Ej ng n) i j =
+      star ((matriuHamiltonia4 Ec Ej ng n) j i) := by
+  have h :=
+    matriuHamiltonia4_hermitian Ec Ej ng n
+  have hij := congrFun (congrFun h i) j
+  simpa only [Matrix.conjTranspose_apply] using hij.symm
+
+-- Els elements diagonals de la matriu Hamiltoniana
+-- tenen part imaginària nul·la.
+theorem matriuHamiltonia4_diagonal_im
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (i : Fin 4) :
+    ((matriuHamiltonia4 Ec Ej ng n) i i).im = 0 := by
+  have h := matriuHamiltonia4_entry_conj Ec Ej ng n i i
+  have him := congrArg Complex.im h
+  simp at him
+  linarith
+
+-- Totes les entrades de la matriu Hamiltoniana
+-- tenen part imaginària nul·la.
+theorem matriuHamiltonia4_entry_im
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (i j : Fin 4) :
+    ((matriuHamiltonia4 Ec Ej ng n) i j).im = 0 := by
+  simp only [matriuHamiltonia4, LinearMap.toMatrix'_apply]
+  fin_cases i <;> fin_cases j <;>
+    simp [Hamiltonia4, Complex.ofReal_im]
+
+-- La matriu Hamiltoniana és simètrica.
+theorem matriuHamiltonia4_symmetric
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (matriuHamiltonia4 Ec Ej ng n).IsSymm := by
+  rw [Matrix.IsSymm]
+  apply Matrix.ext
+  intro i j
+  have h := matriuHamiltonia4_entry_conj Ec Ej ng n i j
+  have hjm := matriuHamiltonia4_entry_im Ec Ej ng n j i
+  have hreal :
+      star (matriuHamiltonia4 Ec Ej ng n j i) =
+        matriuHamiltonia4 Ec Ej ng n j i := by
+    exact Complex.conj_eq_iff_im.mpr hjm
+  change matriuHamiltonia4 Ec Ej ng n j i =
+    matriuHamiltonia4 Ec Ej ng n i j
+  calc
+    matriuHamiltonia4 Ec Ej ng n j i =
+        star (matriuHamiltonia4 Ec Ej ng n j i) := hreal.symm
+    _ = matriuHamiltonia4 Ec Ej ng n i j := h.symm
+
+-- Tot vector propi de l'operador és vector propi de la
+-- representació matricial explícita.
+theorem eigenvector_implica_matrix_eigenvector
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (ψ : Estat4)
+    (heigen :
+      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
+    (fun i => ∑ j : Fin 4,
+      Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
+        z • ψ := by
+  rw [← Hamiltonia4_eq_matrix Ec Ej ng n ψ]
+  exact heigen
+
+-- Tot vector propi de la representació matricial explícita
+-- és vector propi de l'operador Hamiltonia4.
+theorem matrix_eigenvector_implica_eigenvector
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (ψ : Estat4)
+    (heigen :
+      (fun i => ∑ j : Fin 4,
+        Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
+          z • ψ) :
+    Hamiltonia4 Ec Ej ng n ψ = z • ψ := by
+  rw [Hamiltonia4_eq_matrix]
+  exact heigen
+
+
+-- Equivalència entre les representacions operatorial i matricial
+-- de l'equació de valors propis del transmon.
+theorem eigenvector_iff_matrix_eigenvector
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (ψ : Estat4) :
+    Hamiltonia4 Ec Ej ng n ψ = z • ψ ↔
+      (fun i => ∑ j : Fin 4,
+        Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
+          z • ψ := by
+  constructor
+  · intro h
+    exact eigenvector_implica_matrix_eigenvector
+      Ec Ej ng n z ψ h
+  · intro h
+    exact matrix_eigenvector_implica_eigenvector
+      Ec Ej ng n z ψ h
+
+-- Tot autovalor de l'operador Hamiltonià és autovalor
+-- de la matriu explícita.
+theorem eigenvalue_implica_matrix_eigenvalue
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (hz : EsAutovalor Ec Ej ng n z) :
+    ∃ ψ : Estat4, ψ ≠ 0 ∧
+      (fun i => ∑ j : Fin 4,
+        Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
+          z • ψ := by
+  obtain ⟨ψ, hψ, heigen⟩ := hz
+  refine ⟨ψ, hψ, ?_⟩
+  exact
+    (eigenvector_iff_matrix_eigenvector
+      Ec Ej ng n z ψ).mp heigen
+
+-- Tot autovalor de la matriu explícita és autovalor
+-- de l'operador Hamiltonià.
+theorem matrix_eigenvalue_implica_eigenvalue
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (hmat :
+      ∃ ψ : Estat4, ψ ≠ 0 ∧
+        (fun i => ∑ j : Fin 4,
+          Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
+            z • ψ) :
+    EsAutovalor Ec Ej ng n z := by
+  obtain ⟨ψ, hψ, heigen⟩ := hmat
+  refine ⟨ψ, hψ, ?_⟩
+  exact
+    (eigenvector_iff_matrix_eigenvector
+      Ec Ej ng n z ψ).mpr heigen
+
+-- Equivalència entre els autovalors de l'operador
+-- Hamiltonià i els de la seua representació matricial.
+theorem eigenvalue_iff_matrix_eigenvalue
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ) :
+    EsAutovalor Ec Ej ng n z ↔
+      ∃ ψ : Estat4, ψ ≠ 0 ∧
+        (fun i => ∑ j : Fin 4,
+          Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
+            z • ψ := by
+  constructor
+  · exact eigenvalue_implica_matrix_eigenvalue
+      Ec Ej ng n z
+  · exact matrix_eigenvalue_implica_eigenvalue
+      Ec Ej ng n z
+
 -- Demostració que producte intern de vector no nul és positiu
 theorem producteIntern4_self_pos (ψ : Estat4) (hψ : ψ ≠ 0) :
     0 < (producteIntern4 ψ ψ).re := by
@@ -341,34 +536,6 @@ noncomputable def polinomiCaracteristic (Ec Ej ng : ℝ) (n : ℤ) (z : ℂ) : �
 def ArrelCaracteristica (Ec Ej ng : ℝ) (n : ℤ) (z : ℂ) :
     Prop :=
   polinomiCaracteristic Ec Ej ng n z = 0
-
--- Ara relacionem els autovalors amb el determinant
-theorem autovalor_implica_arrelCaracteristica (Ec Ej ng : ℝ) (n : ℤ) (z : ℂ)
-    (hz : EsAutovalor Ec Ej ng n z) :
-    ArrelCaracteristica Ec Ej ng n z := by
-  rcases hz with ⟨ψ, hψ, heigen⟩
-  unfold ArrelCaracteristica polinomiCaracteristic
-  let A := matriuCaracteristica Ec Ej ng n z
-  have hmatrix : A.mulVec ψ = 0 := by
-    ext i
-    simp [A, matriuCaracteristica,
-      Matrix.sub_mulVec, Matrix.smul_mulVec]
-    have he := congrFun heigen i
-    simp only [Hamiltonia4_eq_matrix] at he
-    exact sub_eq_zero.mpr he
-  have hnotinj : ¬ Function.Injective A.mulVec := by
-    intro hinj
-    have hzero : ψ = 0 := by
-      apply hinj
-      simpa using hmatrix
-    exact hψ hzero
-  have hdet : Matrix.det A = 0 := by
-    by_contra h
-    have hunit : IsUnit A := by
-      rw [Matrix.isUnit_iff_isUnit_det]
-      exact isUnit_iff_ne_zero.mpr h
-    exact hnotinj (Matrix.mulVec_injective_of_isUnit hunit)
-  exact hdet
 
 -- Definim diagonals i terme d'acoblament
 noncomputable def diagonalComplex (Ec ng : ℝ) (n : ℤ) (k : Fin 4) : ℂ :=
@@ -476,6 +643,64 @@ noncomputable def P4
   (Polynomial.C d3 - Polynomial.X) *
       P3 d0 d1 d2 d3 t
     - Polynomial.C (t^2) * P2 d0 d1 d2 d3 t
+
+-- DEmostrem el polinomi carcaterístic
+theorem matriuCaracteristica_entry
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (i j : Fin 4) :
+    matriuCaracteristica Ec Ej ng n z i j =
+      if i = j then diagonalComplex Ec ng n i - z
+      else if i.val + 1 = j.val ∨ j.val + 1 = i.val
+        then acoblament Ej
+        else 0 := by
+  simp only [matriuCaracteristica, Matrix.sub_apply,
+    Matrix.smul_apply, smul_eq_mul, Matrix.one_apply]
+  simp only [diagonalComplex, acoblament]
+  simp only [Hamiltonia4Matrix]
+  split_ifs <;> simp
+
+theorem matriuCaracteristica_eq_tridiagonal
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ) :
+    matriuCaracteristica Ec Ej ng n z =
+      !![diagonalComplex Ec ng n 0 - z, acoblament Ej, 0, 0;
+         acoblament Ej, diagonalComplex Ec ng n 1 - z, acoblament Ej, 0;
+         0, acoblament Ej, diagonalComplex Ec ng n 2 - z, acoblament Ej;
+         0, 0, acoblament Ej, diagonalComplex Ec ng n 3 - z] := by
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [matriuCaracteristica_entry]
+
+-- Ara relacionem els autovalors amb el determinant
+theorem autovalor_implica_arrelCaracteristica (Ec Ej ng : ℝ) (n : ℤ) (z : ℂ)
+    (hz : EsAutovalor Ec Ej ng n z) :
+    ArrelCaracteristica Ec Ej ng n z := by
+  rcases hz with ⟨ψ, hψ, heigen⟩
+  unfold ArrelCaracteristica polinomiCaracteristic
+  let A := matriuCaracteristica Ec Ej ng n z
+  have hmatrix : A.mulVec ψ = 0 := by
+    ext i
+    simp [A, matriuCaracteristica,
+      Matrix.sub_mulVec, Matrix.smul_mulVec]
+    have he := congrFun heigen i
+    simp only [Hamiltonia4_eq_matrix] at he
+    exact sub_eq_zero.mpr he
+  have hnotinj : ¬ Function.Injective A.mulVec := by
+    intro hinj
+    have hzero : ψ = 0 := by
+      apply hinj
+      simpa using hmatrix
+    exact hψ hzero
+  have hdet : Matrix.det A = 0 := by
+    by_contra h
+    have hunit : IsUnit A := by
+      rw [Matrix.isUnit_iff_isUnit_det]
+      exact isUnit_iff_ne_zero.mpr h
+    exact hnotinj (Matrix.mulVec_injective_of_isUnit hunit)
+  exact hdet
 
 -- Relacionem els polinomis amb els determinants
 theorem P0_eval (d0 d1 d2 d3 t z : ℂ) :
@@ -835,36 +1060,6 @@ theorem P4_monic
            t^4) := by
   exact P4_eq_expanded d0 d1 d2 d3 t
 
--- DEmostrem el polinomi carcaterístic
-theorem matriuCaracteristica_entry
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (i j : Fin 4) :
-    matriuCaracteristica Ec Ej ng n z i j =
-      if i = j then diagonalComplex Ec ng n i - z
-      else if i.val + 1 = j.val ∨ j.val + 1 = i.val
-        then acoblament Ej
-        else 0 := by
-  simp only [matriuCaracteristica, Matrix.sub_apply,
-    Matrix.smul_apply, smul_eq_mul, Matrix.one_apply]
-  simp only [diagonalComplex, acoblament]
-  simp only [Hamiltonia4Matrix]
-  split_ifs <;> simp
-
-theorem matriuCaracteristica_eq_tridiagonal
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ) :
-    matriuCaracteristica Ec Ej ng n z =
-      !![diagonalComplex Ec ng n 0 - z, acoblament Ej, 0, 0;
-         acoblament Ej, diagonalComplex Ec ng n 1 - z, acoblament Ej, 0;
-         0, acoblament Ej, diagonalComplex Ec ng n 2 - z, acoblament Ej;
-         0, 0, acoblament Ej, diagonalComplex Ec ng n 3 - z] := by
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [matriuCaracteristica_entry]
-
 example (d0 d1 d2 d3 t z : ℂ) :
     (!![d0-z, t, 0, 0;
        t, d1-z, t, 0;
@@ -930,7 +1125,6 @@ theorem polinomiCaracteristic_eq_D4
     (diagonalComplex Ec ng n 2)
     (diagonalComplex Ec ng n 3)
     (acoblament Ej) z
-
 
 theorem polinomiCaracteristic_eq_P4_eval
     (Ec Ej ng : ℝ)
@@ -1058,1296 +1252,6 @@ theorem autovalor_iff_arrelP4 (Ec Ej ng : ℝ) (n : ℤ) (z : ℂ) :
   · exact autovalor_implica_arrelP4 Ec Ej ng n z
   · exact arrelP4_implica_autovalor Ec Ej ng n z
 
--- Definim matriu com a hermitica
-theorem Hamiltonia4Matrix_isHermitian (Ec Ej ng : ℝ) (n : ℤ) :
-    (Hamiltonia4Matrix Ec Ej ng n).IsHermitian := by
-  exact Matrix.IsHermitian.ext fun i j =>
-    Hamiltonia4Matrix_star Ec Ej ng n j i
-
--- Demostració de que existixen 4 autovalors
-theorem P4_coeff_four (d0 d1 d2 d3 t : ℂ) :
-    (P4 d0 d1 d2 d3 t).coeff 4 = 1 := by
-  rw [P4_eq_expanded]
-  have h3 :
-      (Polynomial.C (-(d0 + d1 + d2 + d3)) *
-        Polynomial.X ^ 3).natDegree < 4 := by
-    calc
-      _ ≤ (Polynomial.C (-(d0 + d1 + d2 + d3))).natDegree +
-          (Polynomial.X ^ 3).natDegree :=
-        Polynomial.natDegree_mul_le
-      _ = 0 + 3 := by
-        rw [Polynomial.natDegree_C]
-        simp
-      _ < 4 := by norm_num
-  have h2 :
-      (Polynomial.C
-        (d0*d1 + d0*d2 + d0*d3 +
-         d1*d2 + d1*d3 + d2*d3 - 3*t^2) *
-        Polynomial.X ^ 2).natDegree < 4 := by
-    calc
-      _ ≤
-          (Polynomial.C
-            (d0*d1 + d0*d2 + d0*d3 +
-             d1*d2 + d1*d3 + d2*d3 - 3*t^2)).natDegree +
-          (Polynomial.X ^ 2).natDegree :=
-        Polynomial.natDegree_mul_le
-      _ = 0 + 2 := by
-        rw [Polynomial.natDegree_C]
-        simp
-      _ < 4 := by norm_num
-  have h1 :
-      (Polynomial.C
-        (-(d0*d1*d2 + d0*d1*d3 +
-           d0*d2*d3 + d1*d2*d3) +
-         t^2*(2*d0 + d1 + d2 + 2*d3)) *
-        Polynomial.X).natDegree < 4 := by
-    calc
-      _ ≤
-          (Polynomial.C
-            (-(d0*d1*d2 + d0*d1*d3 +
-               d0*d2*d3 + d1*d2*d3) +
-             t^2*(2*d0 + d1 + d2 + 2*d3))).natDegree +
-          Polynomial.X.natDegree :=
-        Polynomial.natDegree_mul_le
-      _ = 0 + 1 := by
-        rw [Polynomial.natDegree_C]
-        simp
-      _ < 4 := by norm_num
-  have h0 :
-      (Polynomial.C
-        (d0*d1*d2*d3 -
-         t^2*(d0*d3 + d0*d1 + d2*d3) +
-         t^4)).natDegree < 4 := by
-    rw [Polynomial.natDegree_C]
-    omega
-  have hc3 :=
-    Polynomial.coeff_eq_zero_of_natDegree_lt h3
-  have hc2 :=
-    Polynomial.coeff_eq_zero_of_natDegree_lt h2
-  have hc1 :=
-    Polynomial.coeff_eq_zero_of_natDegree_lt h1
-  have hc0 :=
-    Polynomial.coeff_eq_zero_of_natDegree_lt h0
-  simp only [Polynomial.coeff_add,
-    Polynomial.coeff_X_pow]
-  rw [hc3, hc2, hc1, hc0]
-  norm_num
-
--- Demostració que coeficients superiors són zero
-theorem P4_coeff_five (d0 d1 d2 d3 t : ℂ) :
-    (P4 d0 d1 d2 d3 t).coeff 5 = 0 := by
-  rw [P4_eq_expanded]
-  apply Polynomial.coeff_eq_zero_of_natDegree_lt
-  have hX4 :
-      (Polynomial.X ^ 4 : Polynomial ℂ).natDegree ≤ 4 := by
-    simp
-  have hX3 :
-      (Polynomial.C (-(d0 + d1 + d2 + d3)) *
-        Polynomial.X ^ 3 : Polynomial ℂ).natDegree ≤ 3 := by
-    calc
-      _ ≤ (Polynomial.C (-(d0 + d1 + d2 + d3))).natDegree +
-          (Polynomial.X ^ 3).natDegree :=
-        Polynomial.natDegree_mul_le
-      _ = 0 + 3 := by
-        rw [Polynomial.natDegree_C]
-        simp
-  have hX2 :
-      (Polynomial.C
-        (d0*d1 + d0*d2 + d0*d3 +
-         d1*d2 + d1*d3 + d2*d3 - 3*t^2) *
-        Polynomial.X ^ 2 : Polynomial ℂ).natDegree ≤ 2 := by
-    calc
-      _ ≤
-          (Polynomial.C
-            (d0*d1 + d0*d2 + d0*d3 +
-             d1*d2 + d1*d3 + d2*d3 - 3*t^2)).natDegree +
-          (Polynomial.X ^ 2).natDegree :=
-        Polynomial.natDegree_mul_le
-      _ = 0 + 2 := by
-        rw [Polynomial.natDegree_C]
-        simp
-  have hX1 :
-      (Polynomial.C
-        (-(d0*d1*d2 + d0*d1*d3 +
-           d0*d2*d3 + d1*d2*d3) +
-         t^2*(2*d0 + d1 + d2 + 2*d3)) *
-        Polynomial.X : Polynomial ℂ).natDegree ≤ 1 := by
-    calc
-      _ ≤
-          (Polynomial.C
-            (-(d0*d1*d2 + d0*d1*d3 +
-               d0*d2*d3 + d1*d2*d3) +
-             t^2*(2*d0 + d1 + d2 + 2*d3))).natDegree +
-          Polynomial.X.natDegree :=
-        Polynomial.natDegree_mul_le
-      _ = 0 + 1 := by
-        rw [Polynomial.natDegree_C]
-        simp
-  have hC :
-      (Polynomial.C
-        (d0*d1*d2*d3 -
-         t^2*(d0*d3 + d0*d1 + d2*d3) +
-         t^4) : Polynomial ℂ).natDegree ≤ 0 := by
-    rw [Polynomial.natDegree_C]
-  have hsum1 :
-      (Polynomial.X ^ 4 +
-        Polynomial.C (-(d0 + d1 + d2 + d3)) *
-          Polynomial.X ^ 3).natDegree ≤ 4 := by
-    exact le_trans
-      (Polynomial.natDegree_add_le _ _)
-      (by omega)
-  have hsum2 :
-      (Polynomial.X ^ 4 +
-        Polynomial.C (-(d0 + d1 + d2 + d3)) *
-          Polynomial.X ^ 3 +
-        Polynomial.C
-          (d0*d1 + d0*d2 + d0*d3 +
-           d1*d2 + d1*d3 + d2*d3 - 3*t^2) *
-          Polynomial.X ^ 2).natDegree ≤ 4 := by
-    exact le_trans
-      (Polynomial.natDegree_add_le _ _)
-      (by omega)
-  have hsum3 :
-      (Polynomial.X ^ 4 +
-        Polynomial.C (-(d0 + d1 + d2 + d3)) *
-          Polynomial.X ^ 3 +
-        Polynomial.C
-          (d0*d1 + d0*d2 + d0*d3 +
-           d1*d2 + d1*d3 + d2*d3 - 3*t^2) *
-          Polynomial.X ^ 2 +
-        Polynomial.C
-          (-(d0*d1*d2 + d0*d1*d3 +
-             d0*d2*d3 + d1*d2*d3) +
-           t^2*(2*d0 + d1 + d2 + 2*d3)) *
-          Polynomial.X).natDegree ≤ 4 := by
-    exact le_trans
-      (Polynomial.natDegree_add_le _ _)
-      (by omega)
-  have hsum4 :
-      (Polynomial.X ^ 4 +
-        Polynomial.C (-(d0 + d1 + d2 + d3)) *
-          Polynomial.X ^ 3 +
-        Polynomial.C
-          (d0*d1 + d0*d2 + d0*d3 +
-           d1*d2 + d1*d3 + d2*d3 - 3*t^2) *
-          Polynomial.X ^ 2 +
-        Polynomial.C
-          (-(d0*d1*d2 + d0*d1*d3 +
-             d0*d2*d3 + d1*d2*d3) +
-           t^2*(2*d0 + d1 + d2 + 2*d3)) *
-          Polynomial.X +
-        Polynomial.C
-          (d0*d1*d2*d3 -
-           t^2*(d0*d3 + d0*d1 + d2*d3) +
-           t^4)).natDegree ≤ 4 := by
-    exact le_trans
-      (Polynomial.natDegree_add_le _ _)
-      (by omega)
-  omega
-
--- Generalitzem
-theorem P4_coeff_above_four
-    (d0 d1 d2 d3 t : ℂ)
-    (k : ℕ)
-    (hk : 4 < k) :
-    (P4 d0 d1 d2 d3 t).coeff k = 0 := by
-  apply Polynomial.coeff_eq_zero_of_natDegree_lt
-  exact lt_of_le_of_lt
-    (P4_natDegree_le_four d0 d1 d2 d3 t) hk
-
--- DEFINICIÓ FRACCIONS CONTINUES!!!
-noncomputable def fraccioContinua4
-    (d0 d1 d2 d3 t z : ℂ) : ℂ :=
-  (d3 - z) -
-    t^2 /
-      ((d2 - z) -
-        t^2 /
-          ((d1 - z) -
-            t^2 / (d0 - z)))
-
--- Demostració relació D2/D1
-theorem D2_div_D1
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    D2 d0 d1 d2 d3 t z /
-      D1 d0 d1 d2 d3 t z =
-    (d1 - z) - t^2 / (d0 - z) := by
-  unfold D2 D1 D0 at *
-  have h : d0 - z ≠ 0 := hD1
-  field_simp [h]
-
--- Demostració relació D3/D2
-theorem D3_div_D2
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0) :
-    D3 d0 d1 d2 d3 t z /
-      D2 d0 d1 d2 d3 t z =
-    (d2 - z) -
-      t^2 *
-        D1 d0 d1 d2 d3 t z /
-        D2 d0 d1 d2 d3 t z := by
-  unfold D3
-  field_simp
-
--- Demostració relació D3/D2
-theorem D4_div_D3
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    D4 d0 d1 d2 d3 t z /
-      D3 d0 d1 d2 d3 t z =
-    (d3 - z) -
-      t^2 *
-        D2 d0 d1 d2 d3 t z /
-        D3 d0 d1 d2 d3 t z := by
-  unfold D4
-  field_simp
-
--- Demostració identitat completa
-theorem D4_div_D3_eq_fraccioContinua4
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    D4 d0 d1 d2 d3 t z /
-      D3 d0 d1 d2 d3 t z =
-    fraccioContinua4 d0 d1 d2 d3 t z := by
-  rw [D4_div_D3 d0 d1 d2 d3 t z hD3]
-  unfold fraccioContinua4
-  have h23 :
-      D2 d0 d1 d2 d3 t z / D3 d0 d1 d2 d3 t z =
-      1 / (D3 d0 d1 d2 d3 t z /
-        D2 d0 d1 d2 d3 t z) := by
-    field_simp [hD2, hD3]
-  have h12 :
-      D1 d0 d1 d2 d3 t z / D2 d0 d1 d2 d3 t z =
-      1 / (D2 d0 d1 d2 d3 t z /
-        D1 d0 d1 d2 d3 t z) := by
-    field_simp [hD1, hD2]
-  calc
-    d3 - z - t^2 * D2 d0 d1 d2 d3 t z /
-        D3 d0 d1 d2 d3 t z
-        =
-        d3 - z - t^2 *
-          (D2 d0 d1 d2 d3 t z /
-            D3 d0 d1 d2 d3 t z) := by
-          ring
-    _ = d3 - z - t^2 /
-          (D3 d0 d1 d2 d3 t z /
-            D2 d0 d1 d2 d3 t z) := by
-          rw [h23]
-          ring
-    _ = d3 - z -
-          t^2 /
-          ((d2 - z) -
-            t^2 * (D1 d0 d1 d2 d3 t z /
-              D2 d0 d1 d2 d3 t z)) := by
-          rw [D3_div_D2 d0 d1 d2 d3 t z hD2]
-          ring
-    _ = d3 - z -
-          t^2 /
-          ((d2 - z) -
-            t^2 / ((d1 - z) -
-              t^2 / (d0 - z))) := by
-          rw [h12]
-          rw [D2_div_D1 d0 d1 d2 d3 t z hD1]
-          ring
-
--- Relacionem les fraccions continues amb arrels
-theorem D4_eq_zero_iff_fraccioContinua4_eq_zero
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    D4 d0 d1 d2 d3 t z = 0 ↔
-      fraccioContinua4 d0 d1 d2 d3 t z = 0 := by
-  rw [← D4_div_D3_eq_fraccioContinua4
-    d0 d1 d2 d3 t z hD1 hD2 hD3]
-  constructor
-  · intro h
-    simp [h]
-  · intro h
-    have hdiv :
-        D4 d0 d1 d2 d3 t z /
-          D3 d0 d1 d2 d3 t z = 0 := h
-    rcases (div_eq_zero_iff).mp hdiv with hnum | hden
-    · exact hnum
-    · exact (hD3 hden).elim
-
--- Connexió amb polinomi característic
-theorem P4_eval_eq_zero_iff_fraccioContinua4_eq_zero
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    (P4 d0 d1 d2 d3 t).eval z = 0 ↔
-      fraccioContinua4 d0 d1 d2 d3 t z = 0 := by
-  rw [P4_eval]
-  exact D4_eq_zero_iff_fraccioContinua4_eq_zero
-    d0 d1 d2 d3 t z hD1 hD2 hD3
-
--- Definim els pivots d'eliminació
-noncomputable def pivot0 (d0 d1 d2 d3 t z : ℂ) : ℂ :=
-  D1 d0 d1 d2 d3 t z
-
-noncomputable def pivot1 (d0 d1 d2 d3 t z : ℂ) : ℂ :=
-  D2 d0 d1 d2 d3 t z /
-    D1 d0 d1 d2 d3 t z
-
-noncomputable def pivot2 (d0 d1 d2 d3 t z : ℂ) : ℂ :=
-  D3 d0 d1 d2 d3 t z /
-    D2 d0 d1 d2 d3 t z
-
-noncomputable def pivot3 (d0 d1 d2 d3 t z : ℂ) : ℂ :=
-  D4 d0 d1 d2 d3 t z /
-    D3 d0 d1 d2 d3 t z
-
--- Demostrem que els pivots són termes de fracció continua
-theorem pivot0_eq
-    (d0 d1 d2 d3 t z : ℂ) :
-    pivot0 d0 d1 d2 d3 t z = d0 - z := by
-  simp [pivot0, D1]
-
-theorem pivot1_eq
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    pivot1 d0 d1 d2 d3 t z =
-      (d1-z)-t^2/(d0-z) := by
-  exact D2_div_D1 d0 d1 d2 d3 t z hD1
-
-theorem pivot2_eq
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0) :
-    pivot2 d0 d1 d2 d3 t z =
-      (d2-z)-
-        t^2 * D1 d0 d1 d2 d3 t z /
-          D2 d0 d1 d2 d3 t z := by
-  exact D3_div_D2 d0 d1 d2 d3 t z hD2
-
-theorem pivot3_eq
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    pivot3 d0 d1 d2 d3 t z =
-      (d3-z)-
-        t^2 * D2 d0 d1 d2 d3 t z /
-          D3 d0 d1 d2 d3 t z := by
-  exact D4_div_D3 d0 d1 d2 d3 t z hD3
-
--- Demostrem que el producte dels pivots és el determinant
-theorem pivot_product_eq_D4
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    pivot0 d0 d1 d2 d3 t z *
-      pivot1 d0 d1 d2 d3 t z *
-      pivot2 d0 d1 d2 d3 t z *
-      pivot3 d0 d1 d2 d3 t z =
-    D4 d0 d1 d2 d3 t z := by
-  unfold pivot0 pivot1 pivot2 pivot3
-  field_simp [hD1, hD2, hD3]
-
--- Els autovalors són zeros dels pivots finals
-theorem D4_eq_zero_iff_pivot3_eq_zero
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    D4 d0 d1 d2 d3 t z = 0 ↔
-      pivot3 d0 d1 d2 d3 t z = 0 := by
-  unfold pivot3
-  constructor
-  · intro h
-    simp [h]
-  · intro h
-    exact (div_eq_zero_iff).mp h |>.resolve_right hD3
-
--- Definició matriu tridiagonal
-def diagonal4
-    (d0 d1 d2 d3 : ℂ)
-    (i : Fin 4) : ℂ :=
-  if i.val = 0 then d0
-  else if i.val = 1 then d1
-  else if i.val = 2 then d2
-  else d3
-
--- Matriu característica
-noncomputable def matriuA4
-    (d0 d1 d2 d3 t z : ℂ) :
-    Matrix (Fin 4) (Fin 4) ℂ :=
-  fun i j =>
-    if i = j then
-      diagonal4 d0 d1 d2 d3 i - z
-    else if i.val + 1 = j.val ∨
-            j.val + 1 = i.val then
-      t
-    else
-      0
-
--- DEFIUNICIÓ I CONSTRUCCIÓ MATRIUS L I U
-noncomputable def matriuL4
-    (d0 d1 d2 d3 t z : ℂ) :
-    Matrix (Fin 4) (Fin 4) ℂ :=
-  fun i j =>
-    if i = j then
-      1
-    else if i.val = 1 ∧ j.val = 0 then
-      t / pivot0 d0 d1 d2 d3 t z
-    else if i.val = 2 ∧ j.val = 1 then
-      t / pivot1 d0 d1 d2 d3 t z
-    else if i.val = 3 ∧ j.val = 2 then
-      t / pivot2 d0 d1 d2 d3 t z
-    else
-      0
-
-noncomputable def matriuU4
-    (d0 d1 d2 d3 t z : ℂ) :
-    Matrix (Fin 4) (Fin 4) ℂ :=
-  fun i j =>
-    if i = j then
-      if i.val = 0 then
-        pivot0 d0 d1 d2 d3 t z
-      else if i.val = 1 then
-        pivot1 d0 d1 d2 d3 t z
-      else if i.val = 2 then
-        pivot2 d0 d1 d2 d3 t z
-      else
-        pivot3 d0 d1 d2 d3 t z
-    else if i.val + 1 = j.val then
-      t
-    else
-      0
-
--- Condició eliminació vàlida
-theorem pivot0_ne_zero
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    pivot0 d0 d1 d2 d3 t z ≠ 0 := by
-  rw [pivot0_eq]
-  exact hD1
-
-theorem pivot1_ne_zero
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0) :
-    pivot1 d0 d1 d2 d3 t z ≠ 0 := by
-  unfold pivot1
-  exact div_ne_zero hD2 hD1
-
-theorem pivot2_ne_zero
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    pivot2 d0 d1 d2 d3 t z ≠ 0 := by
-  unfold pivot2
-  exact div_ne_zero hD3 hD2
-
--- Recurrencia del segon pivot
-theorem pivot2_recurrencia
-    (d0 d1 d2 d3 t z : ℂ)
-    (_hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0) :
-    pivot2 d0 d1 d2 d3 t z =
-      (d2 - z) -
-        t^2 / pivot1 d0 d1 d2 d3 t z := by
-  rw [pivot2_eq d0 d1 d2 d3 t z hD2]
-  unfold pivot1
-  field_simp [_hD1, hD2]
-
--- Recurrencia del tercer pivot
-theorem pivot3_recurrencia
-    (d0 d1 d2 d3 t z : ℂ)
-    (_hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    pivot3 d0 d1 d2 d3 t z =
-      (d3 - z) -
-        t^2 / pivot2 d0 d1 d2 d3 t z := by
-  rw [pivot3_eq d0 d1 d2 d3 t z hD3]
-  unfold pivot2
-  field_simp [_hD2, hD3]
-
--- Identitats diagonals
-theorem pivot1_diagonal
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    t^2 / pivot0 d0 d1 d2 d3 t z +
-      pivot1 d0 d1 d2 d3 t z =
-    d1 - z := by
-  rw [pivot1_eq d0 d1 d2 d3 t z hD1]
-  rw [pivot0_eq]
-  ring
-
-theorem pivot2_diagonal
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0) :
-    t^2 / pivot1 d0 d1 d2 d3 t z +
-      pivot2 d0 d1 d2 d3 t z =
-    d2 - z := by
-  rw [pivot2_recurrencia d0 d1 d2 d3 t z hD1 hD2]
-  ring
-
-theorem pivot3_diagonal
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    t^2 / pivot2 d0 d1 d2 d3 t z +
-      pivot3 d0 d1 d2 d3 t z =
-    d3 - z := by
-  rw [pivot3_recurrencia d0 d1 d2 d3 t z hD2 hD3]
-  ring
-
--- Factorització LU
-lemma pivot0_mul_inv
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    pivot0 d0 d1 d2 d3 t z *
-      (pivot0 d0 d1 d2 d3 t z)⁻¹ = 1 := by
-  exact mul_inv_cancel₀ (pivot0_ne_zero d0 d1 d2 d3 t z hD1)
-
-lemma pivot1_mul_inv
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0) :
-    pivot1 d0 d1 d2 d3 t z *
-      (pivot1 d0 d1 d2 d3 t z)⁻¹ = 1 := by
-  exact mul_inv_cancel₀
-    (pivot1_ne_zero d0 d1 d2 d3 t z hD1 hD2)
-
-lemma pivot2_mul_inv
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    pivot2 d0 d1 d2 d3 t z *
-      (pivot2 d0 d1 d2 d3 t z)⁻¹ = 1 := by
-  exact mul_inv_cancel₀
-    (pivot2_ne_zero d0 d1 d2 d3 t z hD2 hD3)
-
-lemma t_div_pivot0_mul
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    t =
-      t / pivot0 d0 d1 d2 d3 t z *
-        pivot0 d0 d1 d2 d3 t z := by
-  have hp := pivot0_ne_zero d0 d1 d2 d3 t z hD1
-  field_simp
-
-lemma t_pivot0_identity
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    t =
-      t * d0 * (d0 - z)⁻¹ -
-        t * z * (d0 - z)⁻¹ := by
-  have hz : d0 - z ≠ 0 := by
-    simpa [D1] using hD1
-  field_simp
-  <;> ring
-
-lemma pivot0_identity
-    (d0 d1 d2 d3 t z : ℂ)
-    (_hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    pivot0 d0 d1 d2 d3 t z = d0 - z := by
-  exact pivot0_eq d0 d1 d2 d3 t z
-
-lemma pivot0_mul_inv_eq_one
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    pivot0 d0 d1 d2 d3 t z *
-      (pivot0 d0 d1 d2 d3 t z)⁻¹ = 1 := by
-  exact mul_inv_cancel₀
-    (pivot0_ne_zero d0 d1 d2 d3 t z hD1)
-
-lemma pivot1_mul_inv_eq_one
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0) :
-    pivot1 d0 d1 d2 d3 t z *
-      (pivot1 d0 d1 d2 d3 t z)⁻¹ = 1 := by
-  exact mul_inv_cancel₀
-    (pivot1_ne_zero d0 d1 d2 d3 t z hD1 hD2)
-
-lemma pivot2_mul_inv_eq_one
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    pivot2 d0 d1 d2 d3 t z *
-      (pivot2 d0 d1 d2 d3 t z)⁻¹ = 1 := by
-  exact mul_inv_cancel₀
-    (pivot2_ne_zero d0 d1 d2 d3 t z hD2 hD3)
-
-theorem D2_factor
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0) :
-    D2 d0 d1 d2 d3 t z =
-      (d1-z-t^2/(d0-z)) *
-        D1 d0 d1 d2 d3 t z := by
-  simp only [D2, D1, D0]
-  have h : d0-z ≠ 0 := hD1
-  field_simp
-
-theorem pivot2_identity
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0) :
-    d2-z =
-      t / pivot1 d0 d1 d2 d3 t z * t +
-      pivot2 d0 d1 d2 d3 t z := by
-  rw [pivot2_eq d0 d1 d2 d3 t z hD2]
-  rw [pivot1_eq d0 d1 d2 d3 t z hD1]
-  rw [D2_factor d0 d1 d2 d3 t z hD1]
-  field_simp
-  <;> ring
-
-theorem D3_factor
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0) :
-    D3 d0 d1 d2 d3 t z =
-      (d2-z-t^2 *
-        D1 d0 d1 d2 d3 t z /
-        D2 d0 d1 d2 d3 t z) *
-        D2 d0 d1 d2 d3 t z := by
-  simp only [D3]
-  field_simp
-
-theorem pivot3_identity
-    (d0 d1 d2 d3 t z : ℂ)
-    (_hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    d3-z =
-      t / pivot2 d0 d1 d2 d3 t z * t +
-      pivot3 d0 d1 d2 d3 t z := by
-  rw [pivot3_eq d0 d1 d2 d3 t z hD3]
-  rw [pivot2_eq d0 d1 d2 d3 t z hD2]
-  rw [D3_factor d0 d1 d2 d3 t z hD2]
-  field_simp
-  <;> ring
-
-theorem div_mul_cancel_complex
-    (a b : ℂ) (hb : b ≠ 0) :
-    a / b * b = a := by
-  field_simp
-
-theorem matriuA4_eq_L_mul_U
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    matriuA4 d0 d1 d2 d3 t z =
-      matriuL4 d0 d1 d2 d3 t z *
-      matriuU4 d0 d1 d2 d3 t z := by
-  classical
-  ext i j
-  fin_cases i <;> fin_cases j
-  all_goals
-    simp [Matrix.mul_apply, Fin.sum_univ_succ,
-matriuA4, matriuL4, matriuU4, diagonal4]
-  case «0».«0» =>
-    rw [pivot0_eq]
-  case «1».«0» =>
-    rw [pivot0_eq]
-    have hz : d0 - z ≠ 0 := by
-      simpa [D1] using hD1
-    field_simp [hz]
-  case «1».«1» =>
-    rw [pivot0_eq, pivot1_eq d0 d1 d2 d3 t z hD1]
-    have hz : d0 - z ≠ 0 := by
-      simpa [D1] using hD1
-    field_simp [hz]
-    <;> ring
-  case «2».«1» =>
-    have hp := pivot1_ne_zero d0 d1 d2 d3 t z hD1 hD2
-    field_simp [hp]
-  case «2».«2» =>
-    have hp0 := pivot0_ne_zero d0 d1 d2 d3 t z hD1
-    have hp1 := pivot1_ne_zero d0 d1 d2 d3 t z hD1 hD2
-    have hrel :
-        D2 d0 d1 d2 d3 t z =
-          pivot1 d0 d1 d2 d3 t z *
-          D1 d0 d1 d2 d3 t z := by
-      unfold pivot1
-      field_simp
-    rw [pivot2_eq d0 d1 d2 d3 t z hD2]
-    field_simp [hp0, hp1, hD1, hD2]
-    rw [hrel]
-    <;> ring
-  case «3».«2» =>
-    have hp := pivot2_ne_zero d0 d1 d2 d3 t z hD2 hD3
-    field_simp [hp]
-  case «3».«3» =>
-    have hp0 := pivot0_ne_zero d0 d1 d2 d3 t z hD1
-    have hp1 := pivot1_ne_zero d0 d1 d2 d3 t z hD1 hD2
-    have hp2 := pivot2_ne_zero d0 d1 d2 d3 t z hD2 hD3
-    have hrel :
-        D3 d0 d1 d2 d3 t z =
-          pivot2 d0 d1 d2 d3 t z *
-          D2 d0 d1 d2 d3 t z := by
-      unfold pivot2
-      field_simp
-    rw [pivot3_eq d0 d1 d2 d3 t z hD3]
-    field_simp [hp0, hp1, hp2, hD1, hD2, hD3]
-    rw [hrel]
-    <;> ring
-
--- Determinant matriu triangular inferior
-theorem matriuL4_isLowerTriangular
-    (d0 d1 d2 d3 t z : ℂ) :
-    (matriuL4 d0 d1 d2 d3 t z).IsLowerTriangular := by
-  intro i j hij
-  have hji : i < j := hij
-  simp only [matriuL4]
-  split
-  · exact False.elim (hji.ne (by assumption))
-  · split
-    · omega
-    · split
-      · omega
-      · split
-        · omega
-        · rfl
-
-theorem matriuL4_det
-    (d0 d1 d2 d3 t z : ℂ) :
-    Matrix.det (matriuL4 d0 d1 d2 d3 t z) = 1 := by
-  rw [Matrix.det_of_isLowerTriangular
-    (matriuL4 d0 d1 d2 d3 t z)
-    (matriuL4_isLowerTriangular d0 d1 d2 d3 t z)]
-  simp [matriuL4]
-
--- Determinant matriu triangular superior
-theorem matriuU4_isUpperTriangular
-    (d0 d1 d2 d3 t z : ℂ) :
-    (matriuU4 d0 d1 d2 d3 t z).IsUpperTriangular := by
-  intro i j hij
-  simp only [matriuU4]
-  by_cases heq : i = j
-  · subst j
-    simp at hij
-  · simp only [ite_eq_right heq]
-    by_cases hsucc : i.val + 1 = j.val
-    · have hlt : j.val < i.val := hij
-      omega
-    · simp [hsucc]
-
-theorem matriuU4_det
-    (d0 d1 d2 d3 t z : ℂ) :
-    Matrix.det (matriuU4 d0 d1 d2 d3 t z) =
-      pivot0 d0 d1 d2 d3 t z *
-      pivot1 d0 d1 d2 d3 t z *
-      pivot2 d0 d1 d2 d3 t z *
-      pivot3 d0 d1 d2 d3 t z := by
-  classical
-  rw [Matrix.det_of_isUpperTriangular]
-  · simp only [matriuU4, Fin.prod_univ_succ]
-    norm_num
-    ring
-  · exact matriuU4_isUpperTriangular d0 d1 d2 d3 t z
-
--- Determinant de la matriu original
-theorem matriuA4_det_eq_pivot_product
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    Matrix.det (matriuA4 d0 d1 d2 d3 t z) =
-      pivot0 d0 d1 d2 d3 t z *
-      pivot1 d0 d1 d2 d3 t z *
-      pivot2 d0 d1 d2 d3 t z *
-      pivot3 d0 d1 d2 d3 t z := by
-  rw [matriuA4_eq_L_mul_U d0 d1 d2 d3 t z
-    hD1 hD2 hD3]
-  rw [Matrix.det_mul]
-  rw [matriuL4_det]
-  rw [matriuU4_det]
-  simp
-
-theorem matriuA4_det_eq_D4
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    Matrix.det (matriuA4 d0 d1 d2 d3 t z) =
-      D4 d0 d1 d2 d3 t z := by
-  rw [matriuA4_det_eq_pivot_product
-    d0 d1 d2 d3 t z hD1 hD2 hD3]
-  exact pivot_product_eq_D4
-    d0 d1 d2 d3 t z hD1 hD2 hD3
-
--- Connexió amb matriu A
-theorem matriuA4_eq_matriuCaracteristica
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ) :
-    matriuA4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z =
-      matriuCaracteristica Ec Ej ng n z := by
-  classical
-  ext i j
-  fin_cases i <;> fin_cases j
-  all_goals
-    simp [matriuA4, matriuCaracteristica,
-      diagonal4, diagonalComplex,
-      acoblament, Hamiltonia4Matrix]
-
--- Definim els menors com a matrius
-def matriuMenor2
-    (d0 d1 t z : ℂ) :
-    Matrix (Fin 2) (Fin 2) ℂ :=
-  fun i j =>
-    if i = j then
-      (if i.val = 0 then d0 - z else d1 - z)
-    else
-      t
-
-def matriuMenor3
-    (d0 d1 d2 t z : ℂ) :
-    Matrix (Fin 3) (Fin 3) ℂ :=
-  fun i j =>
-    if i = j then
-      (if i.val = 0 then d0 - z
-       else if i.val = 1 then d1 - z
-       else d2 - z)
-    else if i.val + 1 = j.val ∨
-            j.val + 1 = i.val then
-      t
-    else
-      0
-
--- Calcul determinant menors
-theorem matriuMenor2_det
-    (d0 d1 t z : ℂ) :
-    Matrix.det (matriuMenor2 d0 d1 t z) =
-      (d0-z)*(d1-z)-t^2 := by
-  classical
-  rw [Matrix.det_fin_two]
-  simp [matriuMenor2]
-  ring
-
--- Teorema general: determinant és igual a D4
-theorem fin4_sum_product
-    (f : Fin 4 → ℂ) :
-    ∏ i : Fin 4, f i =
-      f 0 * f 1 * f 2 * f 3 := by
-  simp [Fin.prod_univ_succ]
-  ring
-
-theorem fin4_sum
-    (f : Fin 4 → ℂ) :
-    ∑ i : Fin 4, f i =
-      f 0 + f 1 + f 2 + f 3 := by
-  simp [Fin.sum_univ_succ]
-  ring
-
-theorem matriuA4_det_leibniz
-    (d0 d1 d2 d3 t z : ℂ) :
-    Matrix.det (matriuA4 d0 d1 d2 d3 t z) =
-      ∑ σ : Equiv.Perm (Fin 4),
-        (↑↑(Equiv.Perm.sign σ) : ℂ) *
-          ∏ i : Fin 4, matriuA4 d0 d1 d2 d3 t z (σ i) i := by
-  classical
-  exact Matrix.det_apply' _
-
-theorem matriuA4_prod_row
-    (d0 d1 d2 d3 t z : ℂ)
-    (σ : Equiv.Perm (Fin 4)) :
-    ∏ i : Fin 4,
-      matriuA4 d0 d1 d2 d3 t z (σ i) i =
-      matriuA4 d0 d1 d2 d3 t z (σ 0) 0 *
-      matriuA4 d0 d1 d2 d3 t z (σ 1) 1 *
-      matriuA4 d0 d1 d2 d3 t z (σ 2) 2 *
-      matriuA4 d0 d1 d2 d3 t z (σ 3) 3 := by
-  exact fin4_sum_product _
-
-theorem matriuA4_prod_eq_zero_of_not_adjacent
-    (d0 d1 d2 d3 t z : ℂ)
-    (σ : Equiv.Perm (Fin 4))
-    (i : Fin 4)
-    (h : σ i ≠ i)
-    (h₁ : (σ i).val + 1 ≠ i.val)
-    (h₂ : i.val + 1 ≠ (σ i).val) :
-    matriuA4 d0 d1 d2 d3 t z (σ i) i = 0 := by
-  simp [matriuA4, h, h₁, h₂]
-
-theorem test_fin_cases_perm :
-    ∀ _σ : Equiv.Perm (Fin 4), True := by
-  intro σ
-  fin_cases σ <;> trivial
-
-theorem matriuA4_identity_product
-    (d0 d1 d2 d3 t z : ℂ) :
-    ∏ i : Fin 4,
-      matriuA4 d0 d1 d2 d3 t z i i =
-      (d0-z) * (d1-z) * (d2-z) * (d3-z) := by
-  rw [fin4_sum_product]
-  simp [matriuA4, diagonal4]
-
-lemma prod_fin_four_complex (f : Fin 4 → ℂ) :
-    ∏ i, f i = f 0 * f 1 * f 2 * f 3 := by
-  simp only [Fin.prod_univ_succ]
-  norm_num
-  ring
-
-theorem prod_fin4_complex (f : Fin 4 → ℂ) :
-    ∏ i, f i = f 0 * f 1 * f 2 * f 3 := by
-  rw [Fin.prod_univ_succ]
-  rw [Fin.prod_univ_succ]
-  rw [Fin.prod_univ_succ]
-  rw [Fin.prod_univ_succ]
-  simp
-  ring
-
-theorem det_tridiagonal3
-    (a0 a1 a2 t : ℂ) :
-    Matrix.det
-      (fun i j : Fin 3 =>
-        if i = j then
-          if i = 0 then a0
-          else if i = 1 then a1
-          else a2
-        else if i.val + 1 = j.val ∨ j.val + 1 = i.val then t
-        else 0) =
-      a0 * a1 * a2 - t ^ 2 * a0 - t ^ 2 * a2 := by
-  classical
-  let A : Matrix (Fin 3) (Fin 3) ℂ := fun i j =>
-    if i = j then
-      if i = 0 then a0
-      else if i = 1 then a1
-      else a2
-    else if i.val + 1 = j.val ∨ j.val + 1 = i.val then t
-    else 0
-  change A.det = _
-  rw [Matrix.det_fin_three]
-  norm_num [A]
-  ring
-
-theorem det_tridiagonal2
-    (a0 a1 t : ℂ) :
-    Matrix.det
-      (fun i j : Fin 2 =>
-        if i = j then
-          if i = 0 then a0 else a1
-        else if i.val + 1 = j.val ∨ j.val + 1 = i.val then t
-        else 0) =
-      a0 * a1 - t ^ 2 := by
-  classical
-  let A : Matrix (Fin 2) (Fin 2) ℂ := fun i j =>
-    if i = j then
-      if i = 0 then a0 else a1
-    else if i.val + 1 = j.val ∨ j.val + 1 = i.val then t
-    else 0
-  change A.det = _
-  rw [Matrix.det_fin_two]
-  norm_num [A]
-  ring
-
-theorem det_tridiagonal4
-    (a0 a1 a2 a3 t : ℂ) :
-    Matrix.det (fun i j : Fin 4 =>
-      if i = j then
-        if i = 0 then a0
-        else if i = 1 then a1
-        else if i = 2 then a2
-        else a3
-      else if i.val + 1 = j.val ∨ j.val + 1 = i.val
-        then t
-      else 0) =
-    a0 * a1 * a2 * a3 -
-      t ^ 2 * a2 * a3 -
-      t ^ 2 * a0 * a3 -
-      t ^ 2 * a0 * a1 +
-      t ^ 4 := by
-  classical
-  let A : Matrix (Fin 4) (Fin 4) ℂ :=
-    fun i j =>
-      if i = j then
-        if i = 0 then a0
-        else if i = 1 then a1
-        else if i = 2 then a2
-        else a3
-      else if i.val + 1 = j.val ∨ j.val + 1 = i.val
-        then t
-      else 0
-  change A.det = _
-  rw [Matrix.det_succ_row_zero]
-  simp only [Fin.sum_univ_succ]
-  simp [A, Fin.succAbove, Fin.succ]
-  have h1 :
-      (A.submatrix Fin.succ Fin.succ).det =
-        a1 * a2 * a3 - t ^ 2 * a1 - t ^ 2 * a3 := by
-    rw [Matrix.det_fin_three]
-    simp [Matrix.submatrix, A, Fin.succ]
-    ring
-  have h2 :
-      (A.submatrix Fin.succ (Fin.succAbove 1)).det =
-        t * (a2 * a3 - t ^ 2) := by
-    rw [Matrix.det_fin_three]
-    simp [Matrix.submatrix, A, Fin.succ, Fin.succAbove]
-    ring
-  rw [h1, h2]
-  ring
-
-theorem matriuA4_det_eq_D4_general
-    (d0 d1 d2 d3 t z : ℂ) :
-    Matrix.det (matriuA4 d0 d1 d2 d3 t z) =
-      D4 d0 d1 d2 d3 t z := by
-  classical
-  have hA :
-      matriuA4 d0 d1 d2 d3 t z =
-        (fun i j : Fin 4 =>
-          if i = j then
-            if i = 0 then d0 - z
-            else if i = 1 then d1 - z
-            else if i = 2 then d2 - z
-            else d3 - z
-          else if i.val + 1 = j.val ∨
-                  j.val + 1 = i.val then t
-          else 0) := by
-    ext i j
-    fin_cases i <;> fin_cases j
-    all_goals
-      simp [matriuA4, diagonal4]
-  rw [hA]
-  rw [det_tridiagonal4]
-  simp [D4, D3, D2, D1, D0]
-  <;> ring
-
--- Recuperem la identitat
-theorem determinant_eq_P4_eval_general
-    (d0 d1 d2 d3 t z : ℂ) :
-    Matrix.det (matriuA4 d0 d1 d2 d3 t z) =
-      (P4 d0 d1 d2 d3 t).eval z := by
-  rw [matriuA4_det_eq_D4_general]
-  exact (P4_eval d0 d1 d2 d3 t z).symm
-
--- Caracterització arrels per determinant
-theorem arrelP4_iff_determinant_zero
-    (d0 d1 d2 d3 t z : ℂ) :
-    (P4 d0 d1 d2 d3 t).eval z = 0 ↔
-      Matrix.det (matriuA4 d0 d1 d2 d3 t z) = 0 := by
-  rw [determinant_eq_P4_eval_general]
-
-theorem matrix_det_ne_zero_of_mulVec_injective
-    (A : Matrix (Fin 4) (Fin 4) ℂ)
-    (hinj : Function.Injective A.mulVec) :
-    A.det ≠ 0 := by
-  have hinjLin : Function.Injective A.mulVecLin := by
-    intro x y hxy
-    apply hinj
-    simpa only [Matrix.mulVecLin_apply] using hxy
-  have hbij : Function.Bijective A.mulVecLin := by
-    constructor
-    · exact hinjLin
-    · exact (LinearMap.injective_iff_surjective).mp hinjLin
-  let hEquiv : (Fin 4 → ℂ) ≃ₗ[ℂ] (Fin 4 → ℂ) :=
-  LinearEquiv.ofBijective A.mulVecLin hbij
-  let B : Matrix (Fin 4) (Fin 4) ℂ :=
-    LinearMap.toMatrix' (hEquiv.symm : (Fin 4 → ℂ) →ₗ[ℂ] (Fin 4 → ℂ))
-  have hBA : B * A = 1 := by
-    apply Matrix.toLin'.injective
-    ext v i
-    simp [B]
-    have hh : hEquiv (Pi.single v 1) = A.col v := by
-      change (LinearEquiv.ofBijective A.mulVecLin hbij) (Pi.single v 1) = _
-      rw [LinearEquiv.ofBijective_apply]
-      ext j
-      simp [ Matrix.mulVec_single]
-    have hh' := congrArg hEquiv.symm hh
-    rw [LinearEquiv.symm_apply_apply] at hh'
-    exact (congrFun hh' i).symm
-  have hprod : B.det * A.det = 1 := by
-    calc
-      B.det * A.det = (B * A).det := by
-        rw [Matrix.det_mul]
-      _ = 1 := by
-        rw [hBA]
-        simp
-  intro hz
-  rw [hz] at hprod
-  simp at hprod
-
--- Polinomi característic té grau 4
-theorem natDegree_of_monic_degree_four
-    {p : Polynomial ℂ}
-    (_h : p.Monic)
-    (hd : p.degree = 4) :
-    p.natDegree = 4 := by
-  exact Polynomial.natDegree_eq_of_degree_eq_some hd
-
-theorem P0_natDegree (d0 d1 d2 d3 t : ℂ) :
-    (P0 d0 d1 d2 d3 t).natDegree = 0 := by
-  simp [P0]
-
-theorem P1_natDegree (d0 d1 d2 d3 t : ℂ) :
-    (P1 d0 d1 d2 d3 t).natDegree = 1 := by
-  unfold P1
-  rw [Polynomial.natDegree_sub]
-  rw [Polynomial.natDegree_X_sub_C]
-
-theorem C_sub_X_natDegree (d : ℂ) :
-    (Polynomial.C d - Polynomial.X).natDegree = 1 := by
-  rw [Polynomial.natDegree_sub]
-  rw [Polynomial.natDegree_X_sub_C]
-
-theorem P2_natDegree (d0 d1 d2 d3 t : ℂ) :
-    (P2 d0 d1 d2 d3 t).natDegree = 2 := by
-  unfold P2
-  simp only [P0]
-  have h1 : (Polynomial.C d1 - Polynomial.X).natDegree = 1 :=
-    C_sub_X_natDegree d1
-  have h2 : (P1 d0 d1 d2 d3 t).natDegree = 1 :=
-    P1_natDegree d0 d1 d2 d3 t
-  have hn1 : Polynomial.C d1 - Polynomial.X ≠ 0 := by
-    intro h
-    have hh := congrArg Polynomial.natDegree h
-    rw [h1] at hh
-    norm_num at hh
-  have hn2 : P1 d0 d1 d2 d3 t ≠ 0 := by
-    intro h
-    have hh := congrArg Polynomial.natDegree h
-    rw [h2] at hh
-    norm_num at hh
-  have hm :
-      ((Polynomial.C d1 - Polynomial.X) *
-        P1 d0 d1 d2 d3 t).natDegree = 2 := by
-    rw [Polynomial.natDegree_mul hn1 hn2]
-    rw [h1, h2]
-  have hc :
-      (Polynomial.C (t ^ 2) * 1).natDegree < 2 := by
-    calc
-      (Polynomial.C (t ^ 2) * 1).natDegree ≤ 0 := by
-        simp
-      _ < 2 := by norm_num
-  rw [Polynomial.natDegree_sub_eq_left_of_natDegree_lt]
-  · exact hm
-  · simp [hm]
-
-theorem P3_natDegree (d0 d1 d2 d3 t : ℂ) :
-    (P3 d0 d1 d2 d3 t).natDegree = 3 := by
-  unfold P3
-  have h1 : (Polynomial.C d2 - Polynomial.X).natDegree = 1 :=
-    C_sub_X_natDegree d2
-  have h2 : (P2 d0 d1 d2 d3 t).natDegree = 2 :=
-    P2_natDegree d0 d1 d2 d3 t
-  have hn1 : Polynomial.C d2 - Polynomial.X ≠ 0 := by
-    intro h
-    have hh := congrArg Polynomial.natDegree h
-    rw [h1] at hh
-    norm_num at hh
-  have hn2 : P2 d0 d1 d2 d3 t ≠ 0 := by
-    intro h
-    have hh := congrArg Polynomial.natDegree h
-    rw [h2] at hh
-    norm_num at hh
-  have hm :
-      ((Polynomial.C d2 - Polynomial.X) *
-        P2 d0 d1 d2 d3 t).natDegree = 3 := by
-    rw [Polynomial.natDegree_mul hn1 hn2]
-    rw [h1, h2]
-  have hc :
-      (Polynomial.C (t ^ 2) *
-        P1 d0 d1 d2 d3 t).natDegree < 3 := by
-    calc
-      (Polynomial.C (t ^ 2) *
-        P1 d0 d1 d2 d3 t).natDegree
-          ≤ (Polynomial.C (t ^ 2)).natDegree +
-              (P1 d0 d1 d2 d3 t).natDegree := by
-                exact Polynomial.natDegree_mul_le
-      _ ≤ 0 + 1 := by
-            simp [P1_natDegree]
-      _ < 3 := by norm_num
-  rw [Polynomial.natDegree_sub_eq_left_of_natDegree_lt]
-  · exact hm
-  · rw [hm]
-    exact hc
-
-theorem P4_natDegree (d0 d1 d2 d3 t : ℂ) :
-    (P4 d0 d1 d2 d3 t).natDegree = 4 := by
-  unfold P4
-  have h1 : (Polynomial.C d3 - Polynomial.X).natDegree = 1 :=
-    C_sub_X_natDegree d3
-  have h2 : (P3 d0 d1 d2 d3 t).natDegree = 3 :=
-    P3_natDegree d0 d1 d2 d3 t
-  have hn1 : Polynomial.C d3 - Polynomial.X ≠ 0 := by
-    intro h
-    have hh := congrArg Polynomial.natDegree h
-    rw [h1] at hh
-    norm_num at hh
-  have hn2 : P3 d0 d1 d2 d3 t ≠ 0 := by
-    intro h
-    have hh := congrArg Polynomial.natDegree h
-    rw [h2] at hh
-    norm_num at hh
-  have hm :
-      ((Polynomial.C d3 - Polynomial.X) *
-        P3 d0 d1 d2 d3 t).natDegree = 4 := by
-    rw [Polynomial.natDegree_mul hn1 hn2]
-    rw [h1, h2]
-  have hc :
-      (Polynomial.C (t ^ 2) *
-        P2 d0 d1 d2 d3 t).natDegree < 4 := by
-    calc
-      (Polynomial.C (t ^ 2) *
-        P2 d0 d1 d2 d3 t).natDegree
-          ≤ (Polynomial.C (t ^ 2)).natDegree +
-              (P2 d0 d1 d2 d3 t).natDegree := by
-                exact Polynomial.natDegree_mul_le
-      _ ≤ 0 + 2 := by
-            simp [P2_natDegree]
-      _ < 4 := by norm_num
-  rw [Polynomial.natDegree_sub_eq_left_of_natDegree_lt]
-  · exact hm
-  · rw [hm]
-    exact hc
-
-theorem P4_natDegree_eq_four (d0 d1 d2 d3 t : ℂ) :
-    (P4 d0 d1 d2 d3 t).natDegree = 4 := by
-  exact P4_natDegree d0 d1 d2 d3 t
-
--- El Coeficient principal és u
-theorem P4_leadingCoeff_eq_one
-    (d0 d1 d2 d3 t : ℂ) :
-    (P4 d0 d1 d2 d3 t).leadingCoeff = 1 := by
-  rw [Polynomial.leadingCoeff]
-  rw [P4_natDegree_eq_four]
-  exact P4_coeff_four d0 d1 d2 d3 t
-
--- Existeixen 4 arrels
-theorem P4_exists_root
-    (d0 d1 d2 d3 t : ℂ) :
-    ∃ z : ℂ,
-      (P4 d0 d1 d2 d3 t).eval z = 0 := by
-  have hne : P4 d0 d1 d2 d3 t ≠ 0 := by
-    intro h
-    have hh := congrArg Polynomial.natDegree h
-    rw [P4_natDegree_eq_four] at hh
-    simp at hh
-  have hdegree :
-      0 < (P4 d0 d1 d2 d3 t).degree := by
-    rw [Polynomial.degree_eq_natDegree hne]
-    rw [P4_natDegree_eq_four]
-    norm_num
-  obtain ⟨z, hz⟩ :=
-    Complex.exists_root hdegree
-  exact ⟨z, hz⟩
-
--- Obtenim primer autovalor
-theorem existeix_autovalor
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    ∃ z : ℂ,
-      EsAutovalor Ec Ej ng n z := by
-  obtain ⟨z, hz⟩ :=
-    P4_exists_root
-      (diagonalComplex Ec ng n 0)
-      (diagonalComplex Ec ng n 1)
-      (diagonalComplex Ec ng n 2)
-      (diagonalComplex Ec ng n 3)
-      (acoblament Ej)
-  exact ⟨z,
-    arrelP4_implica_autovalor
-      Ec Ej ng n z hz⟩
-
 -- Demostrem que totes les arrels de P4 són reals
 theorem P4_arrel_es_real
     (Ec Ej ng : ℝ)
@@ -2365,183 +1269,34 @@ theorem P4_arrel_es_real
     (autovalor_iff_arrelP4 Ec Ej ng n z).mpr hz
   exact autovalor_real Ec Ej ng n z hauto
 
--- i totes elles tenen part imaginaria nul·la
-theorem totes_les_arrels_P4_son_reals
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    ∀ z : ℂ,
-      (P4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej)).eval z = 0 →
-      z.im = 0 := by
-  intro z hz
-  exact P4_arrel_es_real Ec Ej ng n z hz
-
--- Definim  el polinomi concret del transmon
-noncomputable def polinomiTransmon4
-    (Ec Ej ng : ℝ)
-    (n : ℤ) : Polynomial ℂ :=
-  P4
-    (diagonalComplex Ec ng n 0)
-    (diagonalComplex Ec ng n 1)
-    (diagonalComplex Ec ng n 2)
-    (diagonalComplex Ec ng n 3)
-    (acoblament Ej)
-
--- i demostrem que té grau 4
-theorem polinomiTransmon4_natDegree
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    (polinomiTransmon4 Ec Ej ng n).natDegree = 4 := by
-  unfold polinomiTransmon4
-  exact P4_natDegree_eq_four _ _ _ _ _
-
--- junt a que és monic:
-theorem P4_isMonic
-    (d0 d1 d2 d3 t : ℂ) :
-    (P4 d0 d1 d2 d3 t).Monic := by
-  change (P4 d0 d1 d2 d3 t).leadingCoeff = 1
-  rw [← Polynomial.coeff_natDegree]
-  rw [P4_natDegree_eq_four]
-  exact P4_coeff_four d0 d1 d2 d3 t
-
-theorem polinomiTransmon4_monic
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    (polinomiTransmon4 Ec Ej ng n).Monic := by
-  unfold polinomiTransmon4
-  exact P4_isMonic _ _ _ _ _
-
--- Definim multiconjunt d'arrels
-noncomputable def arrelsTransmon4
-    (Ec Ej ng : ℝ)
-    (n : ℤ) : Multiset ℂ :=
-  (polinomiTransmon4 Ec Ej ng n).roots
-
--- Demostrem que té 4 elements
-theorem polinomiTransmon4_splits
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    (polinomiTransmon4 Ec Ej ng n).Splits := by
-  exact (Complex.isAlgClosed.splits _)
-
-private theorem roots_map_X_sub_C (m : Multiset ℂ) :
-    (Multiset.map
-      (fun x : ℂ => Polynomial.X - Polynomial.C x) m).bind
-        Polynomial.roots =
-      m.bind (fun x : ℂ => ({x} : Multiset ℂ)) := by
-  induction m using Multiset.induction_on with
-  | empty =>
-      simp
-  | cons a s ih =>
-      rw [Multiset.map_cons]
-      rw [Multiset.cons_bind]
-      rw [Polynomial.roots_X_sub_C]
-      rw [Multiset.cons_bind]
-      rw [ih]
-
-theorem arrelsTransmon4_card
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    (arrelsTransmon4 Ec Ej ng n).card = 4 := by
-  unfold arrelsTransmon4
-  let p := polinomiTransmon4 Ec Ej ng n
-  have hp : p ≠ 0 := by
-    intro h
-    have hh := congrArg Polynomial.natDegree h
-    rw [polinomiTransmon4_natDegree] at hh
-    norm_num at hh
-  have hdeg : p.natDegree = 4 := by
-    exact polinomiTransmon4_natDegree Ec Ej ng n
-  have hs : p.Splits := by
-    exact polinomiTransmon4_splits Ec Ej ng n
-  obtain ⟨m, hm⟩ :=
-    Polynomial.splits_iff_exists_multiset.mp hs
-  have hm' :
-      p = Polynomial.C p.leadingCoeff *
-        (Multiset.map
-          (fun x : ℂ => Polynomial.X - Polynomial.C x) m).prod := by
-    exact hm
-  have hm0 :
-      0 ∉ Multiset.map
-        (fun x : ℂ => Polynomial.X - Polynomial.C x) m := by
-    intro h
-    simp only [Multiset.mem_map] at h
-    obtain ⟨a, ha, hzero⟩ := h
-    have hh := congrArg
-      (fun q : Polynomial ℂ => q.coeff 1) hzero
-    simp at hh
-  have hroots :
-      p.roots =
-        m.bind (fun x : ℂ => ({x} : Multiset ℂ)) := by
-    rw [hm']
-    rw [Polynomial.roots_mul]
-    · simp only [Polynomial.roots_C, Multiset.zero_add]
-      rw [Polynomial.roots_multiset_prod]
-      · exact roots_map_X_sub_C m
-      · exact hm0
-    · intro h
-      apply hp
-      rw [hm']
-      exact h
-  have hcard : m.card = 4 := by
-    have hprod :
-        ((Multiset.map
-          (fun x : ℂ => Polynomial.X - Polynomial.C x) m).prod).natDegree
-          = m.card := by
-      rw [Polynomial.natDegree_multiset_prod
-        (Multiset.map
-          (fun x : ℂ => Polynomial.X - Polynomial.C x) m)
-        hm0]
-      simp
-    have hmul :
-        p.natDegree =
-          ((Multiset.map
-            (fun x : ℂ => Polynomial.X - Polynomial.C x) m).prod).natDegree := by
-      have hC : Polynomial.C p.leadingCoeff ≠ 0 := by
-        intro hc
-        apply hp
-        rw [hm', hc]
-        simp
-      have hq :
-          (Multiset.map
-            (fun x : ℂ => Polynomial.X - Polynomial.C x) m).prod ≠ 0 := by
-        intro hq
-        apply hp
-        rw [hm', hq]
-        simp
-      rw [hm']
-      rw [Polynomial.natDegree_mul hC hq]
-      simp
-    rw [hmul] at hdeg
-    rw [hprod] at hdeg
-    exact hdeg
-  rw [hroots]
-  simp only [Multiset.card_bind]
-  simpa [hcard]
-
--- Totes les arrels són reals
-theorem arrelsTransmon4_son_reals
+-- Tots els autovalors del Hamiltonià de quatre nivells
+-- són nombres reals.
+theorem autovalor_transmon4_es_real
     (Ec Ej ng : ℝ)
     (n : ℤ)
     (z : ℂ)
-    (hz : z ∈ arrelsTransmon4 Ec Ej ng n) :
+    (hz : EsAutovalor Ec Ej ng n z) :
     z.im = 0 := by
-  unfold arrelsTransmon4 at hz
-  have hp :
-      polinomiTransmon4 Ec Ej ng n ≠ 0 := by
-    intro h
-    have hh := congrArg Polynomial.natDegree h
-    rw [polinomiTransmon4_natDegree] at hh
-    norm_num at hh
-  have heval :
-      (polinomiTransmon4 Ec Ej ng n).eval z = 0 := by
-    exact (Polynomial.mem_roots hp).mp hz
-  unfold polinomiTransmon4 at heval
-  exact P4_arrel_es_real Ec Ej ng n z heval
+  have harrel :=
+    (autovalor_iff_arrelP4 Ec Ej ng n z).mp hz
+  exact P4_arrel_es_real Ec Ej ng n z harrel
+
+-- Tots els valors propis de la matriu explícita
+-- del Hamiltonià de quatre nivells són reals.
+theorem matrix_eigenvalue_es_real
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (z : ℂ)
+    (hmat :
+      ∃ ψ : Estat4, ψ ≠ 0 ∧
+        (fun i => ∑ j : Fin 4,
+          Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
+            z • ψ) :
+    z.im = 0 := by
+  apply autovalor_transmon4_es_real Ec Ej ng n z
+  exact
+    matrix_eigenvalue_implica_eigenvalue
+      Ec Ej ng n z hmat
 
 -- Vector propi no nul no pot tindre primera component nula
 theorem eigenvector_first_ne_zero
@@ -2588,81 +1343,6 @@ theorem eigenvector_first_ne_zero
   · exact hpsi1
   · exact hpsi2
   · exact hpsi3
-
--- Lema de proporcionalitat
-theorem eigenvectors_proportional
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψ : ψ ≠ 0)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ) :
-    ∃ c : ℂ, φ = c • ψ := by
-  have hψ0 :
-      ψ 0 ≠ 0 :=
-    eigenvector_first_ne_zero Ec Ej ng n z ψ hEj hψ hψeig
-
-  let c := φ 0 / ψ 0
-  let χ : Estat4 := φ - c • ψ
-
-  have hχeig :
-      Hamiltonia4 Ec Ej ng n χ = z • χ := by
-    simp only [χ, map_sub, map_smul]
-    rw [hφeig, hψeig]
-    simp only [smul_sub]
-    congr 1
-    ext k
-    simp only [Pi.smul_apply, smul_eq_mul]
-    ring
-
-  have hχ0 : χ 0 = 0 := by
-    simp [χ, c]
-    field_simp
-    <;> ring
-
-  have hχzero : χ = 0 := by
-    by_contra h
-    have := eigenvector_first_ne_zero
-      Ec Ej ng n z χ hEj h hχeig
-    exact this hχ0
-
-  refine ⟨c, ?_⟩
-  have : φ - c • ψ = 0 := hχzero
-  exact sub_eq_zero.mp this
-
--- Unicitat vector propi
-theorem eigenvector_normalized_unique
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ)
-    (hψ0 : ψ 0 = 1)
-    (hφ0 : φ 0 = 1) :
-    ψ = φ := by
-  obtain ⟨c, hc⟩ :=
-    eigenvectors_proportional
-      Ec Ej ng n z ψ φ hEj
-      (by
-        intro h
-        have := congrFun h 0
-        rw [hψ0] at this
-        norm_num at this)
-      hψeig hφeig
-  have hc0 := congrFun hc 0
-  simp only [Pi.smul_apply, smul_eq_mul] at hc0
-  rw [hψ0, hφ0] at hc0
-  simp at hc0
-  subst c
-  simpa using hc.symm
 
 -- Tot vector propi no nul es pot normalitzar
 theorem eigenvector_normalitzable
@@ -2812,2911 +1492,1813 @@ def espaiPropi
     rw [map_smul, hψ]
     simp [smul_smul, mul_comm]
 
--- Caracterització elements espai propi
-theorem mem_espaiPropi_iff
+-- Primer coeficient de la fracció continuada.
+noncomputable def r1Transmon
+    (Ec Ej ng : ℝ)
+    (n : ℤ) : ℝ :=
+  -Ej ^ 2 /
+    (4 * Ec * (n + 3 - ng) ^ 2)
+
+-- Segon coeficient de la fracció continuada.
+noncomputable def r2Transmon
+    (Ec Ej ng : ℝ)
+    (n : ℤ) : ℝ :=
+  -Ej ^ 2 /
+    (4 * Ec * (n + 2 - ng) ^ 2 -
+      r1Transmon Ec Ej ng n)
+
+-- Tercer coeficient de la fracció continuada.
+noncomputable def r3Transmon
+    (Ec Ej ng : ℝ)
+    (n : ℤ) : ℝ :=
+  -Ej ^ 2 /
+    (4 * Ec * (n + 1 - ng) ^ 2 -
+      r2Transmon Ec Ej ng n)
+
+-- El denominador de r1 no és nul si Ec ≠ 0
+-- i n + 3 - ng ≠ 0.
+theorem denominador_r1_ne_zero
+    (Ec ng : ℝ)
+    (n : ℤ)
+    (hEc : Ec ≠ 0)
+    (hshift : (n : ℝ) + 3 - ng ≠ 0) :
+    4 * Ec * ((n : ℝ) + 3 - ng) ^ 2 ≠ 0 := by
+  exact mul_ne_zero
+    (mul_ne_zero (by norm_num) hEc)
+    (pow_ne_zero 2 hshift)
+
+-- El denominador de r2 no és nul.
+theorem denominador_r2_ne_zero
     (Ec Ej ng : ℝ)
     (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4) :
-    ψ ∈ espaiPropi Ec Ej ng n z ↔
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ := by
-  rfl
+    (hden :
+      4 * Ec * ((n : ℝ) + 2 - ng) ^ 2 -
+        r1Transmon Ec Ej ng n ≠ 0) :
+    4 * Ec * ((n : ℝ) + 2 - ng) ^ 2 -
+      r1Transmon Ec Ej ng n ≠ 0 := by
+  exact hden
 
--- Cada espai propi està general per un unic autovector
-theorem espaiPropi_generat_per_un_vector
+-- El denominador de r3 no és nul.
+theorem denominador_r3_ne_zero
     (Ec Ej ng : ℝ)
     (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (ψ : Estat4)
-    (hψ : ψ ∈ espaiPropi Ec Ej ng n z)
-    (hψne : ψ ≠ 0) :
-    ∀ φ ∈ espaiPropi Ec Ej ng n z,
-      ∃ c : ℂ, φ = c • ψ := by
-  intro φ hφ
-  have hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ :=
-    (mem_espaiPropi_iff Ec Ej ng n z ψ).mp hψ
-  have hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ :=
-    (mem_espaiPropi_iff Ec Ej ng n z φ).mp hφ
-  exact eigenvectors_proportional
-    Ec Ej ng n z ψ φ
-    hEj hψne hψeig hφeig
-
--- Existix un autovector normalitzat per a cada arrel
-theorem arrelP4_implica_autovector_normalitzat
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hz :
-      (P4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej)).eval z = 0) :
-    ∃ ψ : Estat4,
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ ∧
-      ψ 0 = 1 := by
-  have hauto :
-      EsAutovalor Ec Ej ng n z :=
-    (autovalor_iff_arrelP4 Ec Ej ng n z).mpr hz
-  rcases hauto with ⟨ψ, hψ, heigen⟩
-  exact eigenvector_normalitzable
-    Ec Ej ng n z ψ hEj hψ heigen
-
--- Unicitat autovector normalitzat
-theorem arrelP4_autovector_normalitzat_unic
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (_hz :
-      (P4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej)).eval z = 0)
-    (ψ φ : Estat4)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ)
-    (hψ0 : ψ 0 = 1)
-    (hφ0 : φ 0 = 1) :
-    ψ = φ := by
-  exact eigenvector_normalized_unique
-    Ec Ej ng n z ψ φ hEj
-    hψeig hφeig hψ0 hφ0
-
--- Definim la norma del vector
-noncomputable def normaQuadrada4
-    (ψ : Estat4) : ℝ :=
-  (producteIntern4 ψ ψ).re
-
-noncomputable def norma4
-    (ψ : Estat4) : ℝ :=
-  Real.sqrt (normaQuadrada4 ψ)
-
--- Demostració de que és estrictament positiva
-theorem normaQuadrada4_pos
-    (ψ : Estat4)
-    (hψ : ψ ≠ 0) :
-    0 < normaQuadrada4 ψ := by
-  exact producteIntern4_self_pos ψ hψ
-
-theorem norma4_pos
-    (ψ : Estat4)
-    (hψ : ψ ≠ 0) :
-    0 < norma4 ψ := by
-  unfold norma4
-  exact Real.sqrt_pos.mpr
-    (normaQuadrada4_pos ψ hψ)
-
--- Construcció autovector normalitzat
-noncomputable def estatNormalitzat4
-    (ψ : Estat4)
-    (_hψ : ψ ≠ 0) : Estat4 :=
-  ((↑(1 / norma4 ψ) : ℂ)) • ψ
-
--- La normalització concerva l'equació propia
-theorem estatNormalitzat4_es_autovector
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4)
-    (hψ : ψ ≠ 0)
-    (heigen :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
-    Hamiltonia4 Ec Ej ng n
-        (estatNormalitzat4 ψ hψ) =
-      z • estatNormalitzat4 ψ hψ := by
-  unfold estatNormalitzat4
-  rw [map_smul]
-  rw [heigen]
-  simp only [smul_smul]
-  congr 1
-  ring
-
--- Producte intern és nombre real
-theorem producteIntern4_self_im_eq_zero
-    (ψ : Estat4) :
-    (producteIntern4 ψ ψ).im = 0 := by
-  have h := producteIntern4_self_conj ψ
-  have him := congrArg Complex.im h
-  have him' :
-      -(producteIntern4 ψ ψ).im =
-        (producteIntern4 ψ ψ).im := by
-    simpa using him
-  linarith
-
--- Identificació producte intern amb part real
-theorem producteIntern4_self_eq_ofReal
-    (ψ : Estat4) :
-    producteIntern4 ψ ψ =
-      (normaQuadrada4 ψ : ℂ) := by
-  apply Complex.ext
-  · rfl
-  · simp [normaQuadrada4,
-      producteIntern4_self_im_eq_zero]
-
--- Norma elevada al quadrat
-theorem norma4_sq
-    (ψ : Estat4)
-    (hψ : ψ ≠ 0) :
-    (norma4 ψ)^2 =
-      normaQuadrada4 ψ := by
-  unfold norma4
-  exact Real.sq_sqrt
-    (le_of_lt (normaQuadrada4_pos ψ hψ))
-
--- NORMA UNITARIA
-theorem estatNormalitzat4_norma_unitaria
-    (ψ : Estat4)
-    (hψ : ψ ≠ 0) :
-    producteIntern4
-      (estatNormalitzat4 ψ hψ)
-      (estatNormalitzat4 ψ hψ) = 1 := by
-  unfold estatNormalitzat4
-  rw [producteIntern4_smul_left]
-  rw [producteIntern4_smul_right]
-  rw [producteIntern4_self_eq_ofReal]
-  have hn : norma4 ψ ≠ 0 :=
-    ne_of_gt (norma4_pos ψ hψ)
-  have hnorma :
-      normaQuadrada4 ψ = (norma4 ψ) ^ 2 := by
-    symm
-    exact norma4_sq ψ hψ
-  rw [hnorma]
-  have hr : (↑(norma4 ψ) : ℂ) ≠ 0 := by
-    exact_mod_cast hn
-  have hstar :
-      star (↑(1 / norma4 ψ) : ℂ) =
-        ↑(1 / norma4 ψ) := by
-    norm_num
-  rw [hstar]
-  push_cast
-  field_simp
-
--- Ortogonalitat post normalització
-theorem estatNormalitzat4_ortogonals
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z w : ℂ)
-    (ψ φ : Estat4)
-    (hψ : ψ ≠ 0)
-    (hφ : φ ≠ 0)
-    (hz : z.im = 0)
-    (hzw : z ≠ w)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = w • φ) :
-    producteIntern4
-      (estatNormalitzat4 ψ hψ)
-      (estatNormalitzat4 φ hφ) = 0 := by
-  have horth :=
-    eigenvectors_orthogonal_of_distinct
-      Ec Ej ng n z w ψ φ
-      hz hzw hψeig hφeig
-  unfold estatNormalitzat4
-  rw [producteIntern4_smul_left]
-  rw [producteIntern4_smul_right]
-  rw [horth]
-  simp
-
--- Ortonormalitat de la familia
-theorem familia_autovectors_ortonormal
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : Fin 4 → ℂ)
-    (ψ : Fin 4 → Estat4)
-    (hψ : ∀ i, ψ i ≠ 0)
-    (hz : ∀ i, (z i).im = 0)
-    (hinj : Function.Injective z)
-    (heigen :
-      ∀ i,
-        Hamiltonia4 Ec Ej ng n (ψ i) =
-          z i • ψ i) :
-    ∀ i j,
-      producteIntern4
-        (estatNormalitzat4 (ψ i) (hψ i))
-        (estatNormalitzat4 (ψ j) (hψ j)) =
-        if i = j then 1 else 0 := by
-  intro i j
-  by_cases hij : i = j
-  · subst j
-    simp only
-    exact estatNormalitzat4_norma_unitaria
-      (ψ i) (hψ i)
-  · have hzw : z i ≠ z j := by
-      intro heq
-      apply hij
-      exact hinj heq
-    rw [ite_eq_right hij]
-    exact estatNormalitzat4_ortogonals
-      Ec Ej ng n (z i) (z j)
-      (ψ i) (ψ j)
-      (hψ i) (hψ j)
-      (hz i) hzw
-      (heigen i) (heigen j)
-
--- Familia normalitzada
-noncomputable def familiaNormalitzada4
-    (ψ : Fin 4 → Estat4)
-    (hψ : ∀ i, ψ i ≠ 0) :
-    Fin 4 → Estat4 :=
-  fun i => estatNormalitzat4 (ψ i) (hψ i)
-
--- Demostració de que familia és ortonormal
-theorem familiaNormalitzada4_ortonormal
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : Fin 4 → ℂ)
-    (ψ : Fin 4 → Estat4)
-    (hψ : ∀ i, ψ i ≠ 0)
-    (hz : ∀ i, (z i).im = 0)
-    (hinj : Function.Injective z)
-    (heigen :
-      ∀ i,
-        Hamiltonia4 Ec Ej ng n (ψ i) =
-          z i • ψ i) :
-    ∀ i j,
-      producteIntern4
-        (familiaNormalitzada4 ψ hψ i)
-        (familiaNormalitzada4 ψ hψ j) =
-        if i = j then 1 else 0 := by
-  intro i j
-  exact familia_autovectors_ortonormal
-    Ec Ej ng n z ψ hψ hz hinj heigen i j
-
--- Construcció combinació lineal
-noncomputable def combinacioFamilia4
-    (ψ : Fin 4 → Estat4)
-    (c : Fin 4 → ℂ) : Estat4 :=
-  ∑ i : Fin 4, c i • ψ i
-
--- Linealitat del producte intern respecte d'una suma
-theorem producteIntern4_sum_right
-    (ψ : Estat4)
-    (φ : Fin 4 → Estat4) :
-    producteIntern4 ψ (∑ i : Fin 4, φ i) =
-      ∑ i : Fin 4, producteIntern4 ψ (φ i) := by
-  classical
-  unfold producteIntern4
-  simp only [Finset.sum_apply]
-  rw [Finset.sum_comm]
-  simp [Finset.mul_sum]
-
--- Resultat central: Identitat d'extracció dels coeficients
-theorem producteIntern4_extreu_coeficient
-    (v : Fin 4 → Estat4)
-    (c : Fin 4 → ℂ)
-    (j : Fin 4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0) :
-    producteIntern4 (v j)
-      (∑ i : Fin 4, c i • v i) = c j := by
-  rw [producteIntern4_sum_right]
-  simp_rw [producteIntern4_smul_right]
-  rw [Finset.sum_eq_single j]
-  · simp [hortho]
-  · intro i hi hne
-    rw [hortho j i]
-    simp [Ne.symm hne]
-  · simp
-
--- Idependència lineal de familia ortonormal
-theorem coeficients_zero_of_suma_zero
-    (v : Fin 4 → Estat4)
-    (c : Fin 4 → ℂ)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0)
-    (hsum :
-      (∑ i : Fin 4, c i • v i) = 0) :
-    ∀ j, c j = 0 := by
-  intro j
-  have h :=
-    congrArg (producteIntern4 (v j)) hsum
-  rw [producteIntern4_extreu_coeficient
-    v c j hortho] at h
-  calc
-    c j = producteIntern4 (v j) 0 := h
-    _ = 0 := by
-      simp [producteIntern4]
-
--- Demostració que coeficients formen vector nul
-theorem coeficients_funcio_zero_of_suma_zero
-    (v : Fin 4 → Estat4)
-    (c : Fin 4 → ℂ)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0)
-    (hsum :
-      (∑ i : Fin 4, c i • v i) = 0) :
-    c = 0 := by
-  funext j
-  exact coeficients_zero_of_suma_zero
-    v c hortho hsum j
-
--- Combinació de familia de vectors com a aplicació lineal
-noncomputable def aplicacioCoordenades4
-    (v : Fin 4 → Estat4) :
-    (Fin 4 → ℂ) →ₗ[ℂ] Estat4 where
-  toFun := fun c =>
-    combinacioFamilia4 v c
-  map_add' := by
-    intro c d
-    classical
-    unfold combinacioFamilia4
-    simp [Finset.sum_add_distrib, add_smul]
-  map_smul' := by
-    intro a c
-    classical
-    unfold combinacioFamilia4
-    simp [Finset.smul_sum, smul_smul]
-
--- Demostració de injectivitat
-theorem aplicacioCoordenades4_injective
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0) :
-    Function.Injective
-      (aplicacioCoordenades4 v) := by
-  intro c d hcd
-  have hzero :
-      aplicacioCoordenades4 v (c - d) = 0 := by
-    rw [map_sub, hcd, sub_self]
-  have hsum :
-      (∑ i : Fin 4, (c - d) i • v i) = 0 := by
-    simpa [aplicacioCoordenades4,
-      combinacioFamilia4] using hzero
-  have hcoef :=
-    coeficients_funcio_zero_of_suma_zero
-      v (c - d) hortho hsum
-  have hcd_point : ∀ i, c i - d i = 0 := by
-    intro i
-    exact congrFun hcoef i
-  funext i
-  exact sub_eq_zero.mp (hcd_point i)
-
--- Injectivitat implica bijectivitat en dimensió finita
-theorem aplicacioCoordenades4_surjective
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0) :
-    Function.Surjective
-      (aplicacioCoordenades4 v) := by
-  apply LinearMap.injective_iff_surjective.mp
-  exact aplicacioCoordenades4_injective v hortho
-
--- Equivalència lineal
-noncomputable def equivalenciaCoordenades4
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0) :
-    (Fin 4 → ℂ) ≃ₗ[ℂ] Estat4 :=
-  LinearEquiv.ofBijective
-    (aplicacioCoordenades4 v)
-    ⟨
-      aplicacioCoordenades4_injective
-        v hortho,
-      aplicacioCoordenades4_surjective
-        v hortho
-    ⟩
-
--- Caracterització equivalènica
-theorem equivalenciaCoordenades4_apply
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0)
-    (c : Fin 4 → ℂ) :
-    equivalenciaCoordenades4 v hortho c =
-      ∑ i : Fin 4, c i • v i := by
-  rfl
-
--- Definim operador diagonal
-noncomputable def operadorDiagonal4
-    (z : Fin 4 → ℂ) :
-    Module.End ℂ (Fin 4 → ℂ) where
-
-  toFun := fun c i => z i * c i
-
-  map_add' := by
-    intro c d
-    ext i
-    simp [mul_add]
-
-  map_smul' := by
-    intro a c
-    ext i
-    change z i * (a * c i) = a * (z i * c i)
-    ring
-
--- Demostració entrellaçament hamiltonià i operador diagonal
-theorem Hamiltonia4_intertwines_diagonal
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : Fin 4 → ℂ)
-    (v : Fin 4 → Estat4)
-    (c : Fin 4 → ℂ)
-    (heigen :
-      ∀ i,
-        Hamiltonia4 Ec Ej ng n (v i) =
-          z i • v i) :
-    Hamiltonia4 Ec Ej ng n
-        (aplicacioCoordenades4 v c) =
-      aplicacioCoordenades4 v
-        (operadorDiagonal4 z c) := by
-  classical
-  change Hamiltonia4 Ec Ej ng n
-      (combinacioFamilia4 v c) =
-    combinacioFamilia4 v
-      (fun i => z i * c i)
-  unfold combinacioFamilia4
-  rw [map_sum]
-  apply Finset.sum_congr rfl
-  intro i hi
-  rw [map_smul, heigen i]
-  simp only [smul_smul]
-  congr 1
-  ring
-
--- Obtenim representació diangonal
-theorem Hamiltonia4_conjugat_diagonal
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : Fin 4 → ℂ)
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0)
-    (heigen :
-      ∀ i,
-        Hamiltonia4 Ec Ej ng n (v i) =
-          z i • v i) :
-    LinearMap.comp
-      ((equivalenciaCoordenades4 v hortho).symm.toLinearMap)
-      (LinearMap.comp
-        (Hamiltonia4 Ec Ej ng n)
-        (equivalenciaCoordenades4 v hortho).toLinearMap) =
-      operadorDiagonal4 z := by
-  apply LinearMap.ext
-  intro c
-  let U := equivalenciaCoordenades4 v hortho
-  change
-    U.symm (Hamiltonia4 Ec Ej ng n (U c)) =
-      operadorDiagonal4 z c
-  apply U.injective
-  rw [LinearEquiv.apply_symm_apply]
-  change
-    Hamiltonia4 Ec Ej ng n
-        (aplicacioCoordenades4 v c) =
-      aplicacioCoordenades4 v
-        (operadorDiagonal4 z c)
-  exact Hamiltonia4_intertwines_diagonal
-    Ec Ej ng n z v c heigen
-
--- Linealitat del producte intern respecte de la primera suma
-theorem producteIntern4_sum_left
-    (ψ : Fin 4 → Estat4)
-    (φ : Estat4) :
-    producteIntern4 (∑ i : Fin 4, ψ i) φ =
-      ∑ i : Fin 4, producteIntern4 (ψ i) φ := by
-  calc
-    producteIntern4 (∑ i : Fin 4, ψ i) φ
-        = star (producteIntern4 φ (∑ i : Fin 4, ψ i)) := by
-            exact (producteIntern4_conj_symm _ _).symm
-    _ = star (∑ i : Fin 4, producteIntern4 φ (ψ i)) := by
-          rw [producteIntern4_sum_right]
-    _ = ∑ i : Fin 4, star (producteIntern4 φ (ψ i)) := by
-          change
-            starRingEnd ℂ (∑ i : Fin 4, producteIntern4 φ (ψ i)) =
-              ∑ i : Fin 4,
-                starRingEnd ℂ (producteIntern4 φ (ψ i))
-          exact map_sum (starRingEnd ℂ)
-            (fun i : Fin 4 => producteIntern4 φ (ψ i))
-            Finset.univ
-    _ = ∑ i : Fin 4, producteIntern4 (ψ i) φ := by
-          apply Finset.sum_congr rfl
-          intro i hi
-          exact producteIntern4_conj_symm φ (ψ i)
-
--- Definim el producte intern de les coordenades
-def producteInternCoordenades4
-    (c d : Fin 4 → ℂ) : ℂ :=
-  ∑ i : Fin 4, star (c i) * d i
-
--- Preservació del producte intern
-theorem equivalenciaCoordenades4_preserva_producteIntern
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0)
-    (c d : Fin 4 → ℂ) :
-    producteIntern4
-      (aplicacioCoordenades4 v c)
-      (aplicacioCoordenades4 v d) =
-    producteInternCoordenades4 c d := by
-  classical
-  change
-    producteIntern4
-      (∑ i : Fin 4, c i • v i)
-      (∑ i : Fin 4, d i • v i) =
-    ∑ i : Fin 4, star (c i) * d i
-  rw [producteIntern4_sum_left]
-  simp_rw [producteIntern4_smul_left]
-  simp_rw [producteIntern4_sum_right]
-  simp_rw [producteIntern4_smul_right]
-  simp_rw [hortho]
-  simp
-
--- COORDENADES EN BASE ORTONORMAL
-theorem equivalenciaCoordenades4_symm_apply
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0)
-    (ψ : Estat4)
-    (i : Fin 4) :
-    (equivalenciaCoordenades4 v hortho).symm ψ i =
-      producteIntern4 (v i) ψ := by
-  let c :=
-    (equivalenciaCoordenades4 v hortho).symm ψ
-  have hc :
-      equivalenciaCoordenades4 v hortho c = ψ := by
-    exact (equivalenciaCoordenades4 v hortho).apply_symm_apply ψ
-  have hcoef :=
-    producteIntern4_extreu_coeficient
-      v c i hortho
-  have h :=
-    congrArg (fun ξ : Estat4 => producteIntern4 (v i) ξ) hc
-  rw [equivalenciaCoordenades4_apply v hortho c] at h
-  rw [hcoef] at h
-  change c i = producteIntern4 (v i) ψ
-  exact h
-
--- Identitat de Parseval
-theorem parseval4
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0)
-    (ψ : Estat4) :
-    producteIntern4 ψ ψ =
-      producteInternCoordenades4
-        ((equivalenciaCoordenades4 v hortho).symm ψ)
-        ((equivalenciaCoordenades4 v hortho).symm ψ) := by
-  let c :=
-    (equivalenciaCoordenades4 v hortho).symm ψ
-  have hc :
-      equivalenciaCoordenades4 v hortho c = ψ := by
-    exact
-      (equivalenciaCoordenades4 v hortho).apply_symm_apply ψ
-  calc
-    producteIntern4 ψ ψ =
-        producteIntern4
-          (equivalenciaCoordenades4 v hortho c)
-          (equivalenciaCoordenades4 v hortho c) := by
-            rw [hc]
-    _ = producteInternCoordenades4 c c := by
-          exact equivalenciaCoordenades4_preserva_producteIntern
-            v hortho c c
-
--- Transformació inversa preserva el producte intern
-theorem equivalenciaCoordenades4_symm_preserva_producteIntern
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0)
-    (ψ φ : Estat4) :
-    producteInternCoordenades4
-      ((equivalenciaCoordenades4 v hortho).symm ψ)
-      ((equivalenciaCoordenades4 v hortho).symm φ) =
-    producteIntern4 ψ φ := by
-  let c :=
-    (equivalenciaCoordenades4 v hortho).symm ψ
-  let d :=
-    (equivalenciaCoordenades4 v hortho).symm φ
-  have hc :
-      equivalenciaCoordenades4 v hortho c = ψ := by
-    exact (equivalenciaCoordenades4 v hortho).apply_symm_apply ψ
-  have hd :
-      equivalenciaCoordenades4 v hortho d = φ := by
-    exact (equivalenciaCoordenades4 v hortho).apply_symm_apply φ
-  rw [← hc, ← hd]
-  simp only [LinearEquiv.symm_apply_apply]
-  exact
-    (equivalenciaCoordenades4_preserva_producteIntern
-      v hortho c d).symm
-
--- Definim matriu CANVI de BASE
-def matriuCanviBase4
-    (v : Fin 4 → Estat4) :
-    Matrix (Fin 4) (Fin 4) ℂ :=
-  fun k i => v i k
-
--- Demostració U^\dagger U = I
-theorem matriuCanviBase4_conjTranspose_mul
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0) :
-    (matriuCanviBase4 v).conjTranspose *
-      matriuCanviBase4 v = 1 := by
-  ext i j
-  change
-    (∑ k : Fin 4,
-      star (v i k) * v j k) =
-      if i = j then 1 else 0
-  simpa [producteIntern4] using
-    hortho i j
-
--- Demostració Matriu Invertible
-theorem matriuCanviBase4_mul_conjTranspose
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0) :
-    (Matrix.conjTranspose (matriuCanviBase4 v)) *
-      matriuCanviBase4 v = 1 := by
-      ext i j
-      simp only [Matrix.mul_apply, matriuCanviBase4,
-        Matrix.conjTranspose_apply]
-      change
-        producteIntern4 (v i) (v j) =
-          if i = j then 1 else 0
-      exact hortho i j
-
-theorem matriuCanviBase4_isUnit
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0) :
-    IsUnit (matriuCanviBase4 v) := by
-  rw [Matrix.isUnit_iff_isUnit_det]
-  apply isUnit_iff_ne_zero.mpr
-  intro hdet
-  have h :=
-    matriuCanviBase4_mul_conjTranspose
-      v hortho
-  have hdet' :=
-    congrArg Matrix.det h
-  rw [Matrix.det_mul] at hdet'
-  simp only [Matrix.det_one] at hdet'
-  rw [hdet] at hdet'
-  simp at hdet'
-
--- Demostració UU^\dagga = I
-theorem matriuCanviBase4_mul_conjTranspose_inv
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0) :
-    matriuCanviBase4 v *
-      (matriuCanviBase4 v).conjTranspose = 1 := by
-  let M := matriuCanviBase4 v
-  have hunit : IsUnit M := by
-    exact matriuCanviBase4_isUnit v hortho
-  have hleft : M.conjTranspose * M = 1 := by
-    exact matriuCanviBase4_conjTranspose_mul v hortho
-  have hdet : IsUnit M.det :=
-    (Matrix.isUnit_iff_isUnit_det M).mp hunit
-  have hM : M * M⁻¹ = 1 := by
-    exact Matrix.mul_nonsing_inv M hdet
-  have htranspose :
-      M.conjTranspose = M⁻¹ := by
-    have h₁ := hleft
-    have h₂ := Matrix.nonsing_inv_mul M hdet
-    calc
-      M.conjTranspose = M.conjTranspose * (M * M⁻¹) := by
-        rw [hM, mul_one]
-      _ = (M.conjTranspose * M) * M⁻¹ := by
-        rw [mul_assoc]
-      _ = M⁻¹ := by
-        rw [hleft, one_mul]
-  calc
-    M * M.conjTranspose = M * M⁻¹ := by
-      rw [htranspose]
-    _ = 1 := hM
-
--- Definim matriu diagonal autovalors
-noncomputable def matriuDiagonal4
-    (z : Fin 4 → ℂ) :
-    Matrix (Fin 4) (Fin 4) ℂ :=
-  Matrix.diagonal z
-
--- Elements són els esperats
-theorem matriuDiagonal4_apply
-    (z : Fin 4 → ℂ)
-    (i j : Fin 4) :
-    matriuDiagonal4 z i j =
-      if i = j then z i else 0 := by
-  simp [matriuDiagonal4, Matrix.diagonal]
-
--- Demostració HU = UD
-theorem Hamiltonia4Matrix_mul_canviBase_eq
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : Fin 4 → ℂ)
-    (v : Fin 4 → Estat4)
-    (heigen :
-      ∀ j,
-        Hamiltonia4 Ec Ej ng n (v j) =
-          z j • v j) :
-    Hamiltonia4Matrix Ec Ej ng n *
-        matriuCanviBase4 v =
-      matriuCanviBase4 v *
-        matriuDiagonal4 z := by
-  classical
-  ext i j
-  rw [Matrix.mul_apply, Matrix.mul_apply]
-  simp only [matriuCanviBase4, matriuDiagonal4,
-    Matrix.diagonal]
-  have he := congrFun (heigen j) i
-  rw [Hamiltonia4_eq_matrix] at he
-  simp only [Pi.smul_apply, smul_eq_mul] at he
-  rw [he]
-  simp only [Matrix.of_apply]
-  simp [mul_comm]
-
--- Demostració diagonalització unitaria
-theorem Hamiltonia4Matrix_diagonalitzacio_unitaria
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : Fin 4 → ℂ)
-    (v : Fin 4 → Estat4)
-    (hortho :
-      ∀ i k,
-        producteIntern4 (v i) (v k) =
-          if i = k then 1 else 0)
-    (heigen :
-      ∀ j,
-        Hamiltonia4 Ec Ej ng n (v j) =
-          z j • v j) :
-    (matriuCanviBase4 v).conjTranspose *
-      Hamiltonia4Matrix Ec Ej ng n *
-      matriuCanviBase4 v =
-        matriuDiagonal4 z := by
-  calc
-    (matriuCanviBase4 v).conjTranspose *
-        Hamiltonia4Matrix Ec Ej ng n *
-        matriuCanviBase4 v =
-      (matriuCanviBase4 v).conjTranspose *
-        (Hamiltonia4Matrix Ec Ej ng n *
-          matriuCanviBase4 v) := by
-            rw [Matrix.mul_assoc]
-    _ = (matriuCanviBase4 v).conjTranspose *
-        (matriuCanviBase4 v *
-          matriuDiagonal4 z) := by
-            rw [Hamiltonia4Matrix_mul_canviBase_eq
-              Ec Ej ng n z v heigen]
-    _ = ((matriuCanviBase4 v).conjTranspose *
-        matriuCanviBase4 v) *
-        matriuDiagonal4 z := by
-            rw [Matrix.mul_assoc]
-    _ = matriuDiagonal4 z := by
-            rw [matriuCanviBase4_conjTranspose_mul
-              v hortho]
-            simp
-
--- Cada arrel del polinomi és un autovalor
-theorem arrelP4_existeix_autovector
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hz :
-      (polinomiTransmon4 Ec Ej ng n).eval z = 0) :
-    ∃ ψ : Estat4,
-      ψ ≠ 0 ∧
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ := by
-  have ha :
-      EsAutovalor Ec Ej ng n z :=
-    (autovalor_iff_arrelP4 Ec Ej ng n z).mpr hz
-  exact ha
-
--- Normalitzem l'autovector
-theorem arrelP4_existeix_autovector_normalitzat
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hz :
-      (polinomiTransmon4 Ec Ej ng n).eval z = 0) :
-    ∃ ψ : Estat4,
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ ∧
-      ψ 0 = 1 := by
-  obtain ⟨ψ, hψ, heigen⟩ :=
-    arrelP4_existeix_autovector
-      Ec Ej ng n z hz
-  exact
-    eigenvector_normalitzable
-      Ec Ej ng n z ψ hEj hψ heigen
-
--- Unicitat de l'autovector normalitzat associat a una arrel
-theorem arrelP4_autovector_normalitzat_unic_associat_arrel
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hz :
-      (polinomiTransmon4 Ec Ej ng n).eval z = 0)
-    (ψ φ : Estat4)
-    (hψ :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφ :
-      Hamiltonia4 Ec Ej ng n φ = z • φ)
-    (hψ0 : ψ 0 = 1)
-    (hφ0 : φ 0 = 1) :
-    ψ = φ := by
-  exact
-    eigenvector_normalized_unique
-      Ec Ej ng n z ψ φ hEj hψ hφ hψ0 hφ0
-
--- Cada espai propi té dimensió com a maxim u
-theorem espai_propi_dimensio_com_a_maxim_un
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψ : ψ ≠ 0)
-    (_hφ : φ ≠ 0)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ) :
-    ∃ c : ℂ, φ = c • ψ := by
-  exact
-    eigenvectors_proportional
-      Ec Ej ng n z ψ φ hEj hψ hψeig hφeig
-
--- Demostració que matriu és igual a transposta conjugada
-theorem Hamiltonia4Matrix_conjTranspose_eq
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    (Hamiltonia4Matrix Ec Ej ng n).conjTranspose =
-      Hamiltonia4Matrix Ec Ej ng n := by
-  ext i j
-  exact Hamiltonia4Matrix_hermitian Ec Ej ng n i j
-
--- Definició propietat hermicitat
-def EsHermitiana4
-    (A : Matrix (Fin 4) (Fin 4) ℂ) : Prop :=
-  A.conjTranspose = A
-
-theorem Hamiltonia4Matrix_esHermitiana
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    EsHermitiana4
-      (Hamiltonia4Matrix Ec Ej ng n) := by
-  exact Hamiltonia4Matrix_conjTranspose_eq Ec Ej ng n
-
--- L'acció del hamiltonià és el producte matriu-vector
-theorem Hamiltonia4_eq_matrix_mulVec
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (ψ : Estat4) :
-    Hamiltonia4 Ec Ej ng n ψ =
-      (Hamiltonia4Matrix Ec Ej ng n).mulVec ψ := by
-  ext i
-  rw [Hamiltonia4_eq_matrix]
-  simp [Matrix.mulVec, dotProduct]
-
--- Caracterització matricial autovalors
-theorem Hamiltonia4_eigenvector_iff_matrix
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4) :
-    Hamiltonia4 Ec Ej ng n ψ = z • ψ ↔
-      (Hamiltonia4Matrix Ec Ej ng n).mulVec ψ =
-        z • ψ := by
-  rw [Hamiltonia4_eq_matrix_mulVec]
-
--- Conectem amb nucli de matriu característica
-theorem eigenvector_iff_characteristic_kernel
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4) :
-    Hamiltonia4 Ec Ej ng n ψ = z • ψ ↔
-      (matriuCaracteristica Ec Ej ng n z).mulVec ψ = 0 := by
-  rw [Hamiltonia4_eq_matrix_mulVec]
-  unfold matriuCaracteristica
-  rw [Matrix.sub_mulVec, Matrix.smul_mulVec]
-  rw [Matrix.one_mulVec]
-  constructor
-  · intro h
-    rw [h]
-    simp
-  · intro h
-    exact sub_eq_zero.mp h
-
--- Acoblaments consecutius són no nuls
-theorem Hamiltonia4Matrix_01_ne_zero
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    Hamiltonia4Matrix Ec Ej ng n 0 1 ≠ 0 := by
-  rw [Hamiltonia4Matrix_01]
-  apply Complex.ofReal_ne_zero.mpr
-  apply neg_ne_zero.mpr
-  exact div_ne_zero hEj (by norm_num)
-
-theorem Hamiltonia4Matrix_12_ne_zero
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    Hamiltonia4Matrix Ec Ej ng n 1 2 ≠ 0 := by
-  rw [Hamiltonia4Matrix_12]
-  apply Complex.ofReal_ne_zero.mpr
-  apply neg_ne_zero.mpr
-  exact div_ne_zero hEj (by norm_num)
-
-theorem Hamiltonia4Matrix_23_ne_zero
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    Hamiltonia4Matrix Ec Ej ng n 2 3 ≠ 0 := by
-  rw [Hamiltonia4Matrix_23]
-  apply Complex.ofReal_ne_zero.mpr
-  apply neg_ne_zero.mpr
-  exact div_ne_zero hEj (by norm_num)
-
--- Formalització simplicitat geomètrica de manera matricial
-theorem nucliCaracteristic_proporcional
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψ : ψ ≠ 0)
-    (hφ : φ ≠ 0)
-    (hψkernel :
-      (matriuCaracteristica Ec Ej ng n z).mulVec ψ = 0)
-    (hφkernel :
-      (matriuCaracteristica Ec Ej ng n z).mulVec φ = 0) :
-    ∃ c : ℂ, φ = c • ψ := by
-  apply espai_propi_dimensio_com_a_maxim_un
-    Ec Ej ng n z ψ φ hEj hψ hφ
-  · exact
-      (eigenvector_iff_characteristic_kernel
-        Ec Ej ng n z ψ).2 hψkernel
-  · exact
-      (eigenvector_iff_characteristic_kernel
-        Ec Ej ng n z φ).2 hφkernel
-
--- Hermicitat
-theorem Hamiltonia4Matrix_isHermitian_2
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    (Hamiltonia4Matrix Ec Ej ng n).IsHermitian := by
-  exact Hamiltonia4Matrix_conjTranspose_eq Ec Ej ng n
-
--- Base espectral
-noncomputable def baseEspectral4
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    Fin 4 → Estat4 :=
-  fun j =>
-    ((Hamiltonia4Matrix_isHermitian_2
-      Ec Ej ng n).eigenvectorBasis j).ofLp
-
-noncomputable def autovalorsEspectrals4
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    Fin 4 → ℂ :=
-  fun j =>
-    ((Hamiltonia4Matrix_isHermitian_2
-      Ec Ej ng n).eigenvalues j : ℂ)
-
--- Demostració vectors són autovectors
-theorem baseEspectral4_son_autovectors
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    ∀ j,
-      Hamiltonia4 Ec Ej ng n
-        (baseEspectral4 Ec Ej ng n j) =
-      autovalorsEspectrals4 Ec Ej ng n j •
-        baseEspectral4 Ec Ej ng n j := by
-  intro j
-  rw [Hamiltonia4_eq_matrix_mulVec]
-  simpa [baseEspectral4, autovalorsEspectrals4] using
-    (Hamiltonia4Matrix_isHermitian_2
-      Ec Ej ng n).mulVec_eigenvectorBasis j
-
--- Ortonormalitat base espectral
-theorem baseEspectral4_ortonormal
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    ∀ i j : Fin 4,
-      producteIntern4
-        (baseEspectral4 Ec Ej ng n i)
-        (baseEspectral4 Ec Ej ng n j) =
-        if i = j then 1 else 0 := by
-  intro i j
-  let b :=
-    (Hamiltonia4Matrix_isHermitian_2
-      Ec Ej ng n).eigenvectorBasis
-  have h := OrthonormalBasis.inner_eq_ite b i j
-  change
-    (∑ k : Fin 4,
-      star ((b i).ofLp k) *
-        (b j).ofLp k) =
-      if i = j then 1 else 0
-  calc
-    _ = ∑ k : Fin 4,
-        (b j).ofLp k * star ((b i).ofLp k) := by
-          apply Finset.sum_congr rfl
-          intro k hk
-          ring
-    _ = inner ℂ (b i) (b j) := by
-          rw [PiLp.inner_apply]
-          apply Finset.sum_congr rfl
-          intro k hk
-          rfl
-    _ = if i = j then 1 else 0 := h
-
--- Demostració autovectors són no nuls
-theorem baseEspectral4_ne_zero
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (i : Fin 4) :
-    baseEspectral4 Ec Ej ng n i ≠ 0 := by
-  intro hzero
-  have h :=
-    baseEspectral4_ortonormal Ec Ej ng n i i
-  rw [hzero] at h
-  unfold producteIntern4 at h
-  simp at h
-
--- Vectors de la base espectral també són dos a dos diferents
-theorem baseEspectral4_injective
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    Function.Injective
-      (baseEspectral4 Ec Ej ng n) := by
+    (hden :
+      4 * Ec * ((n : ℝ) + 1 - ng) ^ 2 -
+        r2Transmon Ec Ej ng n ≠ 0) :
+    4 * Ec * ((n : ℝ) + 1 - ng) ^ 2 -
+      r2Transmon Ec Ej ng n ≠ 0 := by
+  exact hden
+
+-- Primera matriu de transformació per la dreta.
+noncomputable def R1Transmon
+    (r : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  !![
+    1, 0, 0, 0;
+    0, 1, 0, 0;
+    0, 0, 1, 0;
+    0, 0, r, 1
+  ]
+
+-- Primera matriu de transformació per l'esquerra.
+noncomputable def L1Transmon
+    (r : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  !![
+    1, 0, 0, 0;
+    0, 1, 0, 0;
+    0, 0, 1, r;
+    0, 0, 0, 1
+  ]
+
+-- El determinant de R1 és igual a 1.
+lemma R1_lower (r : ℝ) :
+    (R1Transmon r).IsLowerTriangular := by
   intro i j hij
-  by_contra hne
-  have h_ij :=
-    baseEspectral4_ortonormal
-      Ec Ej ng n i j
-  have h_ii :=
-    baseEspectral4_ortonormal
-      Ec Ej ng n i i
-  rw [← hij] at h_ij
-  simp only at h_ii
-  simp only [ite_eq_right hne] at h_ij
-  rw [h_ii] at h_ij
-  norm_num at h_ij
-
--- Injectivitat funció autovalors
-theorem autovalorsEspectrals4_injective
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    Function.Injective
-      (autovalorsEspectrals4 Ec Ej ng n) := by
-  intro i j hij
-  by_contra hne
-  let ψ := baseEspectral4 Ec Ej ng n i
-  let φ := baseEspectral4 Ec Ej ng n j
-  have hψ : ψ ≠ 0 := by
-    exact baseEspectral4_ne_zero Ec Ej ng n i
-  have hφ : φ ≠ 0 := by
-    exact baseEspectral4_ne_zero Ec Ej ng n j
-  have hψeig :
-      Hamiltonia4 Ec Ej ng n ψ =
-        autovalorsEspectrals4 Ec Ej ng n i • ψ := by
-    exact baseEspectral4_son_autovectors Ec Ej ng n i
-  have hφeig :
-      Hamiltonia4 Ec Ej ng n φ =
-        autovalorsEspectrals4 Ec Ej ng n j • φ := by
-    exact baseEspectral4_son_autovectors Ec Ej ng n j
-  have hφeig' :
-      Hamiltonia4 Ec Ej ng n φ =
-        autovalorsEspectrals4 Ec Ej ng n i • φ := by
-    simpa [hij] using hφeig
-  obtain ⟨c, hc⟩ :=
-    eigenvectors_proportional
-      Ec Ej ng n
-      (autovalorsEspectrals4 Ec Ej ng n i)
-      ψ φ hEj hψ hψeig hφeig'
-  have horth :
-      producteIntern4 φ ψ = 0 := by
-    have h := baseEspectral4_ortonormal Ec Ej ng n j i
-    have hji : j ≠ i := by
-      intro hji
-      exact hne hji.symm
-    simpa [φ, ψ, hji] using h
-  have hzero :
-      producteIntern4 φ φ = 0 := by
-    calc
-      producteIntern4 φ φ =
-          producteIntern4 φ (c • ψ) := by
-            rw [hc]
-      _ = c * producteIntern4 φ ψ := by
-            rw [producteIntern4_smul_right]
-      _ = 0 := by
-            rw [horth]
-            simp
-  exact
-    (producteIntern4_self_ne_zero φ hφ) hzero
-
--- Diagonalització unitaria concreta
-theorem Hamiltonia4Matrix_diagonalitzacio_espectral
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    (matriuCanviBase4
-      (baseEspectral4 Ec Ej ng n)).conjTranspose *
-      Hamiltonia4Matrix Ec Ej ng n *
-      matriuCanviBase4
-        (baseEspectral4 Ec Ej ng n) =
-      matriuDiagonal4
-        (autovalorsEspectrals4 Ec Ej ng n) := by
-  exact Hamiltonia4Matrix_diagonalitzacio_unitaria
-    Ec Ej ng n
-    (autovalorsEspectrals4 Ec Ej ng n)
-    (baseEspectral4 Ec Ej ng n)
-    (baseEspectral4_ortonormal Ec Ej ng n)
-    (baseEspectral4_son_autovectors Ec Ej ng n)
-
--- Cada autovalor espectral és una arrel del polinomi
-theorem autovalorEspectral4_es_arrel
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (j : Fin 4) :
-    (polinomiTransmon4 Ec Ej ng n).eval
-        (autovalorsEspectrals4 Ec Ej ng n j) = 0 := by
-  have hψ :
-      baseEspectral4 Ec Ej ng n j ≠ 0 :=
-    baseEspectral4_ne_zero Ec Ej ng n j
-  have heigen :
-      Hamiltonia4 Ec Ej ng n
-        (baseEspectral4 Ec Ej ng n j) =
-      autovalorsEspectrals4 Ec Ej ng n j •
-        baseEspectral4 Ec Ej ng n j :=
-    baseEspectral4_son_autovectors Ec Ej ng n j
-  have hspec :
-      EsAutovalor Ec Ej ng n
-        (autovalorsEspectrals4 Ec Ej ng n j) := by
-    exact ⟨baseEspectral4 Ec Ej ng n j,
-      hψ, heigen⟩
-  have hroot :=
-    (autovalor_iff_arrelP4
-      Ec Ej ng n
-      (autovalorsEspectrals4 Ec Ej ng n j)).mp hspec
-  simpa [polinomiTransmon4] using hroot
-
--- Els 4 autovalors formen un conjunt de cardinalitat 4
-theorem autovalorsEspectrals4_card
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    (Finset.image
-      (autovalorsEspectrals4 Ec Ej ng n)
-      Finset.univ).card = 4 := by
-  have hinj :=
-    autovalorsEspectrals4_injective
-      Ec Ej ng n hEj
-  have hcard :
-      (Finset.image
-        (autovalorsEspectrals4 Ec Ej ng n)
-        Finset.univ).card =
-      Finset.univ.card :=
-    (Finset.card_image_iff).2 (by
-      intro i hi j hj hij
-      exact hinj hij)
-  calc
-    (Finset.image
-      (autovalorsEspectrals4 Ec Ej ng n)
-      Finset.univ).card =
-        Finset.univ.card := hcard
-    _ = 4 := by simp
-
--- Conjunt d'arrels té com a màxim 4 elements
-theorem arrelsTransmon4_toFinset_card_le
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    ((polinomiTransmon4 Ec Ej ng n).roots).toFinset.card ≤ 4 := by
-  let p := polinomiTransmon4 Ec Ej ng n
-  have hpmonic : p.Monic := by
-    exact polinomiTransmon4_monic Ec Ej ng n
-  have hp0 : p ≠ 0 :=
-    hpmonic.ne_zero
-  have hdegree : p.natDegree = 4 := by
-    exact polinomiTransmon4_natDegree Ec Ej ng n
-  have hroots : p.roots.card ≤ 4 := by
-    have h := Polynomial.card_roots hp0
-    rw [Polynomial.degree_eq_natDegree hp0, hdegree] at h
-    exact_mod_cast h
-  calc
-    p.roots.toFinset.card = p.roots.dedup.card := by
-      rw [Multiset.card_toFinset]
-    _ ≤ p.roots.card :=
-      Multiset.card_le_card (Multiset.dedup_le p.roots)
-    _ ≤ 4 := hroots
-
--- Les 4 arrels són arrels del polinomi
-theorem autovalorsEspectrals4_subset_arrels
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    Finset.image
-      (autovalorsEspectrals4 Ec Ej ng n)
-      Finset.univ ⊆
-    (polinomiTransmon4 Ec Ej ng n).roots.toFinset := by
-  let p := polinomiTransmon4 Ec Ej ng n
-  have hpmonic : p.Monic := by
-    exact polinomiTransmon4_monic Ec Ej ng n
-  have hp0 : p ≠ 0 :=
-    hpmonic.ne_zero
-  intro z hz
-  rcases Finset.mem_image.mp hz with ⟨j, hj, rfl⟩
-  apply Multiset.mem_toFinset.mpr
-  rw [Polynomial.mem_roots hp0]
-  apply Polynomial.IsRoot.def.mpr
-  have hroot :=
-    autovalorEspectral4_es_arrel Ec Ej ng n j
-  simpa [p, polinomiTransmon4] using hroot
-
--- Igualtat entre conjunt autovalors i conjunt arrels
-theorem autovalorsEspectrals4_eq_arrels
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    Finset.image
-      (autovalorsEspectrals4 Ec Ej ng n)
-      Finset.univ =
-    (polinomiTransmon4 Ec Ej ng n).roots.toFinset := by
-  apply Finset.eq_of_subset_of_card_le
-    (autovalorsEspectrals4_subset_arrels Ec Ej ng n)
-  rw [autovalorsEspectrals4_card Ec Ej ng n hEj]
-  exact arrelsTransmon4_toFinset_card_le Ec Ej ng n
-
--- Arrels polinomi són totes diferents
-theorem arrelsTransmon4_nodup
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    (polinomiTransmon4 Ec Ej ng n).roots.Nodup := by
-  let p := polinomiTransmon4 Ec Ej ng n
-  have hrootsCard : p.roots.card = 4 := by
-    exact arrelsTransmon4_card Ec Ej ng n
-  have hfinCard : p.roots.toFinset.card = 4 := by
-    change
-      (polinomiTransmon4 Ec Ej ng n).roots.toFinset.card = 4
-    rw [← autovalorsEspectrals4_eq_arrels
-      Ec Ej ng n hEj]
-    exact autovalorsEspectrals4_card
-      Ec Ej ng n hEj
-  have hdedupCard : p.roots.dedup.card = 4 := by
-    rw [← Multiset.card_toFinset]
-    exact hfinCard
-  have hle : p.roots.dedup ≤ p.roots :=
-    Multiset.dedup_le p.roots
-  have hcardle :
-      p.roots.card ≤ p.roots.dedup.card := by
-    rw [hrootsCard, hdedupCard]
-  have heq :
-      p.roots.dedup = p.roots :=
-    Multiset.eq_of_le_of_card_le hle hcardle
-  exact (Multiset.dedup_eq_self).mp heq
-
--- Factorització del polinomi com a producte dels factors associats a les seues arrels
-theorem polinomiTransmon4_eq_prod_roots
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    polinomiTransmon4 Ec Ej ng n =
-      (Multiset.map
-        (fun x : ℂ =>
-          Polynomial.X - Polynomial.C x)
-        (polinomiTransmon4 Ec Ej ng n).roots).prod := by
-  exact
-    (polinomiTransmon4_splits Ec Ej ng n).eq_prod_roots_of_monic
-      (polinomiTransmon4_monic Ec Ej ng n)
-
--- Les arrels del polinomi coincideixen, com a multiset, amb els quatre autovalors espectrals
-theorem arrelsTransmon4_eq_multiset_autovalors
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    (polinomiTransmon4 Ec Ej ng n).roots =
-      (Finset.image
-        (autovalorsEspectrals4 Ec Ej ng n)
-        Finset.univ : Finset ℂ).val := by
-  let p := polinomiTransmon4 Ec Ej ng n
-  let s : Finset ℂ :=
-    Finset.image
-      (autovalorsEspectrals4 Ec Ej ng n)
-      Finset.univ
-  have hroots : p.roots.Nodup := by
-    exact arrelsTransmon4_nodup Ec Ej ng n hEj
-  have hfin : p.roots.toFinset = s := by
-    exact (autovalorsEspectrals4_eq_arrels
-      Ec Ej ng n hEj).symm
-  have hdedup : p.roots.dedup = p.roots := by
-    exact Multiset.dedup_eq_self.mpr hroots
-  calc
-    p.roots = p.roots.dedup := hdedup.symm
-    _ = p.roots.toFinset.val := by
-      exact (Multiset.toFinset_val p.roots).symm
-    _ = s.val := by
-      rw [hfin]
-
--- Factorització del polinomi en funció dels quatre
--- autovalors espectrals, com a producte de factors lineals.
-theorem polinomiTransmon4_eq_prod_autovalors
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    polinomiTransmon4 Ec Ej ng n =
-      (Multiset.map
-        (fun x : ℂ =>
-          Polynomial.X - Polynomial.C x)
-        ((Finset.image
-          (autovalorsEspectrals4 Ec Ej ng n)
-          Finset.univ).val)).prod := by
-  calc
-    polinomiTransmon4 Ec Ej ng n =
-        (Multiset.map
-          (fun x : ℂ =>
-            Polynomial.X - Polynomial.C x)
-          (polinomiTransmon4 Ec Ej ng n).roots).prod := by
-            exact polinomiTransmon4_eq_prod_roots Ec Ej ng n
-    _ =
-        (Multiset.map
-          (fun x : ℂ =>
-            Polynomial.X - Polynomial.C x)
-          ((Finset.image
-            (autovalorsEspectrals4 Ec Ej ng n)
-            Finset.univ).val)).prod := by
-              rw [arrelsTransmon4_eq_multiset_autovalors
-                Ec Ej ng n hEj]
-
--- Factorització del polinomi com a producte
--- dels quatre factors associats als autovalors espectrals.
-theorem polinomiTransmon4_eq_prod_autovalors_fin
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    polinomiTransmon4 Ec Ej ng n =
-      ∏ j : Fin 4,
-        (Polynomial.X -
-          Polynomial.C
-            (autovalorsEspectrals4 Ec Ej ng n j)) := by
-  rw [polinomiTransmon4_eq_prod_autovalors
-    Ec Ej ng n hEj]
-  simp only [Finset.prod_map_val]
-  have hinj :
-      Set.InjOn
-        (autovalorsEspectrals4 Ec Ej ng n)
-        (↑(Finset.univ : Finset (Fin 4))) := by
-    intro i hi j hj hij
-    exact autovalorsEspectrals4_injective
-      Ec Ej ng n hEj hij
-  calc
-    (Multiset.map
-      (fun x : ℂ => Polynomial.X - Polynomial.C x)
-      (Finset.image
-        (autovalorsEspectrals4 Ec Ej ng n)
-        Finset.univ).val).prod
-        =
-      ∏ x ∈ Finset.image
-        (autovalorsEspectrals4 Ec Ej ng n) Finset.univ,
-        (Polynomial.X - Polynomial.C x) := by
-          rfl
-    _ = ∏ j : Fin 4,
-        (Polynomial.X -
-          Polynomial.C (autovalorsEspectrals4 Ec Ej ng n j)) := by
-          rw [Finset.prod_image hinj]
-
--- Avaluació del polinomi característic
--- com a producte dels quatre factors espectrals.
-theorem polinomiTransmon4_eval_eq_prod_autovalors
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0)
-    (z : ℂ) :
-    (polinomiTransmon4 Ec Ej ng n).eval z =
-      ∏ j : Fin 4,
-        (z - autovalorsEspectrals4 Ec Ej ng n j) := by
-  rw [polinomiTransmon4_eq_prod_autovalors_fin
-    Ec Ej ng n hEj]
-  rw [Polynomial.eval_prod]
-  simp
-
--- Factorització del polinomi
-theorem polinomiTransmon4_eval_eq_prod_autovalors_oposat
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0)
-    (z : ℂ) :
-    (polinomiTransmon4 Ec Ej ng n).eval z =
-      ∏ j : Fin 4,
-        (autovalorsEspectrals4 Ec Ej ng n j - z) := by
-  rw [polinomiTransmon4_eval_eq_prod_autovalors
-    Ec Ej ng n hEj z]
-  calc
-    (∏ j : Fin 4,
-      (z - autovalorsEspectrals4 Ec Ej ng n j)) =
-        ∏ j : Fin 4,
-          ((-1 : ℂ) *
-            (autovalorsEspectrals4 Ec Ej ng n j - z)) := by
-              apply Finset.prod_congr rfl
-              intro j hj
-              ring
-    _ =
-        (∏ j : Fin 4, (-1 : ℂ)) *
-          (∏ j : Fin 4,
-            (autovalorsEspectrals4 Ec Ej ng n j - z)) := by
-              rw [Finset.prod_mul_distrib]
-    _ =
-        ∏ j : Fin 4,
-          (autovalorsEspectrals4 Ec Ej ng n j - z) := by
-              norm_num
-
--- El polinomi característic del transmon és el producte dels quatre pivots d'eliminació.
-theorem polinomiTransmon4_eval_eq_pivot_product
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0) :
-    (polinomiTransmon4 Ec Ej ng n).eval z =
-      pivot0
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z *
-      pivot1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z *
-      pivot2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z *
-      pivot3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z := by
-  unfold polinomiTransmon4
-  rw [P4_eval]
-  exact (pivot_product_eq_D4
-    (diagonalComplex Ec ng n 0)
-    (diagonalComplex Ec ng n 1)
-    (diagonalComplex Ec ng n 2)
-    (diagonalComplex Ec ng n 3)
-    (acoblament Ej) z hD1 hD2 hD3).symm
-
--- Les arrels del polinomi característic del transmon
--- són exactament els zeros del quart pivot.
-theorem polinomiTransmon4_eval_eq_zero_iff_pivot3_eq_zero
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0) :
-    (polinomiTransmon4 Ec Ej ng n).eval z = 0 ↔
-      pivot3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z = 0 := by
-  unfold polinomiTransmon4
-  rw [P4_eval]
-  exact D4_eq_zero_iff_pivot3_eq_zero
-    (diagonalComplex Ec ng n 0)
-    (diagonalComplex Ec ng n 1)
-    (diagonalComplex Ec ng n 2)
-    (diagonalComplex Ec ng n 3)
-    (acoblament Ej) z hD3
-
--- Les arrels del polinomi característic del transmon
--- coincideixen amb els zeros de la fracció contínua.
-theorem polinomiTransmon4_eval_eq_zero_iff_fraccioContinua4_eq_zero
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0) :
-    (polinomiTransmon4 Ec Ej ng n).eval z = 0 ↔
-      fraccioContinua4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z = 0 := by
-  unfold polinomiTransmon4
-  rw [P4_eval]
-  exact D4_eq_zero_iff_fraccioContinua4_eq_zero
-    (diagonalComplex Ec ng n 0)
-    (diagonalComplex Ec ng n 1)
-    (diagonalComplex Ec ng n 2)
-    (diagonalComplex Ec ng n 3)
-    (acoblament Ej) z hD1 hD2 hD3
-
--- Els zeros de la fracció contínua coincideixen
--- amb els zeros de l'últim pivot d'eliminació.
-theorem fraccioContinua4_eq_zero_iff_pivot3_eq_zero
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    fraccioContinua4 d0 d1 d2 d3 t z = 0 ↔
-      pivot3 d0 d1 d2 d3 t z = 0 := by
-  exact
-    (D4_eq_zero_iff_fraccioContinua4_eq_zero
-      d0 d1 d2 d3 t z hD1 hD2 hD3).symm.trans
-    (D4_eq_zero_iff_pivot3_eq_zero
-      d0 d1 d2 d3 t z hD3)
-
--- Els zeros de la fracció contínua són exactament
--- els autovalors del Hamiltonià truncat.
-theorem fraccioContinua4_eq_zero_iff_esAutovalor
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0) :
-    fraccioContinua4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z = 0
-      ↔
-    EsAutovalor Ec Ej ng n z := by
-  constructor
-  · intro hF
-    apply arrelP4_existeix_autovector
-    exact
-      (polinomiTransmon4_eval_eq_zero_iff_fraccioContinua4_eq_zero
-        Ec Ej ng n z hD1 hD2 hD3).mpr hF
-  · intro hauto
-    have hP :=
-      autovalor_implica_arrelP4
-        Ec Ej ng n z hauto
-    exact
-      (polinomiTransmon4_eval_eq_zero_iff_fraccioContinua4_eq_zero
-        Ec Ej ng n z hD1 hD2 hD3).mp hP
-
--- La fracció contínua del transmon coincideix
--- exactament amb el quart pivot d'eliminació.
-theorem fraccioContinua4_eq_pivot3
-    (d0 d1 d2 d3 t z : ℂ)
-    (hD1 : D1 d0 d1 d2 d3 t z ≠ 0)
-    (hD2 : D2 d0 d1 d2 d3 t z ≠ 0)
-    (hD3 : D3 d0 d1 d2 d3 t z ≠ 0) :
-    fraccioContinua4 d0 d1 d2 d3 t z =
-      pivot3 d0 d1 d2 d3 t z := by
-  unfold pivot3
-  exact
-    (D4_div_D3_eq_fraccioContinua4
-      d0 d1 d2 d3 t z hD1 hD2 hD3).symm
-
--- Cada zero de la fracció contínua del transmon
--- determina un autovector normalitzat del Hamiltonià.
-theorem fraccioContinua4_implica_autovector_normalitzat
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hF :
-      fraccioContinua4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z = 0) :
-    ∃ ψ : Estat4,
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ ∧
-      ψ 0 = 1 := by
-  have hzP :
-      (polinomiTransmon4 Ec Ej ng n).eval z = 0 :=
-    (polinomiTransmon4_eval_eq_zero_iff_fraccioContinua4_eq_zero
-      Ec Ej ng n z hD1 hD2 hD3).mpr hF
-  exact
-    arrelP4_implica_autovector_normalitzat
-      Ec Ej ng n z hEj hzP
-
--- Unicitat de l'autovector normalitzat associat
--- a un zero de la fracció contínua.
-theorem fraccioContinua4_autovector_normalitzat_unic
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hF :
-      fraccioContinua4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z = 0)
-    (ψ φ : Estat4)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ)
-    (hψ0 : ψ 0 = 1)
-    (hφ0 : φ 0 = 1) :
-    ψ = φ := by
-  have hzP :
-      (P4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej)).eval z = 0 :=
-    (P4_eval_eq_zero_iff_fraccioContinua4_eq_zero
-      (diagonalComplex Ec ng n 0)
-      (diagonalComplex Ec ng n 1)
-      (diagonalComplex Ec ng n 2)
-      (diagonalComplex Ec ng n 3)
-      (acoblament Ej) z hD1 hD2 hD3).mpr hF
-  exact
-    arrelP4_autovector_normalitzat_unic
-      Ec Ej ng n z hEj hzP
-      ψ φ hψeig hφeig hψ0 hφ0
-
--- Primera equació component a component de l'equació pròpia.
-theorem eigenvector_component_zero_relation
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4)
-    (heigen :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
-    (((energiaDiagonal Ec ng n 0 : ℝ) : ℂ) - z) * ψ 0 =
-      ((Ej / 2 : ℝ) : ℂ) * ψ 1 := by
-  have h0 := congrFun heigen 0
-  rw [Hamiltonia4_apply_zero] at h0
-  simp only [Pi.smul_apply, smul_eq_mul] at h0
-  linear_combination h0
-
--- Segona equació component a component de l'equació pròpia.
-theorem eigenvector_component_one_relation
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4)
-    (heigen :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
-    (((energiaDiagonal Ec ng n 1 : ℝ) : ℂ) - z) * ψ 1 =
-      ((Ej / 2 : ℝ) : ℂ) * (ψ 0 + ψ 2) := by
-  have h1 := congrFun heigen 1
-  rw [Hamiltonia4_apply_one] at h1
-  simp only [Pi.smul_apply, smul_eq_mul] at h1
-  linear_combination h1
-
--- Tercera equació component a component de l'equació pròpia.
-theorem eigenvector_component_two_relation
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4)
-    (heigen :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
-    (((energiaDiagonal Ec ng n 2 : ℝ) : ℂ) - z) * ψ 2 =
-      ((Ej / 2 : ℝ) : ℂ) * (ψ 1 + ψ 3) := by
-  have h2 := congrFun heigen 2
-  rw [Hamiltonia4_apply_two] at h2
-  simp only [Pi.smul_apply, smul_eq_mul] at h2
-  linear_combination h2
-
--- Quarta equació component a component de l'equació pròpia.
-theorem eigenvector_component_three_relation
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4)
-    (heigen :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
-    (((energiaDiagonal Ec ng n 3 : ℝ) : ℂ) - z) * ψ 3 =
-      ((Ej / 2 : ℝ) : ℂ) * ψ 2 := by
-  have h3 := congrFun heigen 3
-  rw [Hamiltonia4_apply_three] at h3
-  simp only [Pi.smul_apply, smul_eq_mul] at h3
-  linear_combination h3
-
--- La primera component determina la segona
--- per a dos autovectors del mateix autovalor.
-theorem eigenvector_component_one_determined
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ)
-    (hψ0 : ψ 0 = φ 0) :
-    ψ 1 = φ 1 := by
-  have hψ :=
-    eigenvector_component_zero_relation Ec Ej ng n z ψ hψeig
-  have hφ :=
-    eigenvector_component_zero_relation Ec Ej ng n z φ hφeig
-  have hcoef :
-      ((Ej / 2 : ℝ) : ℂ) ≠ 0 := by
-    exact_mod_cast (div_ne_zero hEj (by norm_num))
-  have hmul :
-      ((Ej / 2 : ℝ) : ℂ) * ψ 1 =
-        ((Ej / 2 : ℝ) : ℂ) * φ 1 := by
-    calc
-      ((Ej / 2 : ℝ) : ℂ) * ψ 1 =
-          (((energiaDiagonal Ec ng n 0 : ℝ) : ℂ) - z) * ψ 0 :=
-        hψ.symm
-      _ =
-          (((energiaDiagonal Ec ng n 0 : ℝ) : ℂ) - z) * φ 0 := by
-        rw [hψ0]
-      _ =
-          ((Ej / 2 : ℝ) : ℂ) * φ 1 :=
-        hφ
-  exact mul_left_cancel₀ hcoef hmul
-
--- La primera component determina també la tercera.
-theorem eigenvector_component_two_determined
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ)
-    (hψ0 : ψ 0 = φ 0) :
-    ψ 2 = φ 2 := by
-  have hψ1 :
-      ψ 1 = φ 1 :=
-    eigenvector_component_one_determined
-      Ec Ej ng n z ψ φ hEj hψeig hφeig hψ0
-  have hψ :=
-    eigenvector_component_one_relation Ec Ej ng n z ψ hψeig
-  have hφ :=
-    eigenvector_component_one_relation Ec Ej ng n z φ hφeig
-  have hcoef :
-      ((Ej / 2 : ℝ) : ℂ) ≠ 0 := by
-    exact_mod_cast (div_ne_zero hEj (by norm_num))
-  have hsum :
-      ψ 0 + ψ 2 = φ 0 + φ 2 := by
-    apply mul_left_cancel₀ hcoef
-    calc
-      ((Ej / 2 : ℝ) : ℂ) * (ψ 0 + ψ 2) =
-          (((energiaDiagonal Ec ng n 1 : ℝ) : ℂ) - z) * ψ 1 :=
-        hψ.symm
-      _ =
-          (((energiaDiagonal Ec ng n 1 : ℝ) : ℂ) - z) * φ 1 := by
-        rw [hψ1]
-      _ =
-          ((Ej / 2 : ℝ) : ℂ) * (φ 0 + φ 2) :=
-        hφ
-  have hsum' : ψ 0 + ψ 2 = ψ 0 + φ 2 := by
-    rw [← hψ0] at hsum
-    exact hsum
-  exact add_left_cancel hsum'
-
--- La primera component determina també la quarta.
-theorem eigenvector_component_three_determined
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ)
-    (hψ0 : ψ 0 = φ 0) :
-    ψ 3 = φ 3 := by
-  have hψ1 :
-      ψ 1 = φ 1 :=
-    eigenvector_component_one_determined
-      Ec Ej ng n z ψ φ hEj hψeig hφeig hψ0
-  have hψ2 :
-      ψ 2 = φ 2 :=
-    eigenvector_component_two_determined
-      Ec Ej ng n z ψ φ hEj hψeig hφeig hψ0
-  have hψ :=
-    eigenvector_component_two_relation Ec Ej ng n z ψ hψeig
-  have hφ :=
-    eigenvector_component_two_relation Ec Ej ng n z φ hφeig
-  have hcoef :
-      ((Ej / 2 : ℝ) : ℂ) ≠ 0 := by
-    exact_mod_cast (div_ne_zero hEj (by norm_num))
-  have hsum :
-      ψ 1 + ψ 3 = φ 1 + φ 3 := by
-    apply mul_left_cancel₀ hcoef
-    calc
-      ((Ej / 2 : ℝ) : ℂ) * (ψ 1 + ψ 3) =
-          (((energiaDiagonal Ec ng n 2 : ℝ) : ℂ) - z) * ψ 2 :=
-        hψ.symm
-      _ =
-          (((energiaDiagonal Ec ng n 2 : ℝ) : ℂ) - z) * φ 2 := by
-        rw [hψ2]
-      _ =
-          ((Ej / 2 : ℝ) : ℂ) * (φ 1 + φ 3) :=
-        hφ
-  have hsum' : ψ 1 + ψ 3 = ψ 1 + φ 3 := by
-    rw [← hψ1] at hsum
-    exact hsum
-  exact add_left_cancel hsum'
-
--- Unicitat de l'autovector a partir de la primera component.
-theorem eigenvector_equal_of_first_component
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ)
-    (hψ0 : ψ 0 = φ 0) :
-    ψ = φ := by
-  have hψ1 :
-      ψ 1 = φ 1 :=
-    eigenvector_component_one_determined
-      Ec Ej ng n z ψ φ hEj hψeig hφeig hψ0
-  have hψ2 :
-      ψ 2 = φ 2 :=
-    eigenvector_component_two_determined
-      Ec Ej ng n z ψ φ hEj hψeig hφeig hψ0
-  have hψ3 :
-      ψ 3 = φ 3 :=
-    eigenvector_component_three_determined
-      Ec Ej ng n z ψ φ hEj hψeig hφeig hψ0
-  funext k
-  fin_cases k
-  · exact hψ0
-  · exact hψ1
-  · exact hψ2
-  · exact hψ3
-
--- Unicitat de l'autovector normalitzat:
--- si la primera component val 1, l'autovector és únic.
-theorem eigenvector_normalized_unique_from_components
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ)
-    (hψ0 : ψ 0 = 1)
-    (hφ0 : φ 0 = 1) :
-    ψ = φ := by
-  apply eigenvector_equal_of_first_component
-    Ec Ej ng n z ψ φ hEj hψeig hφeig
-  rw [hψ0, hφ0]
-
--- Tot autovector no nul admet un únic representant
--- normalitzat amb primera component igual a 1.
-theorem eigenvector_normalized_exists_unique
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψ : ψ ≠ 0)
-    (heigen :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
-    ∃! φ : Estat4,
-      Hamiltonia4 Ec Ej ng n φ = z • φ ∧
-      φ 0 = 1 := by
-  obtain ⟨φ, hφeig, hφ0⟩ :=
-    eigenvector_normalitzable
-      Ec Ej ng n z ψ hEj hψ heigen
-  refine ⟨φ, ⟨hφeig, hφ0⟩, ?_⟩
-  intro χ hχ
-  exact (eigenvector_normalized_unique
-    Ec Ej ng n z φ χ hEj
-    hφeig hχ.1 hφ0 hχ.2).symm
-
--- Cada zero admissible de la fracció contínua
--- determina un únic autovector normalitzat.
-theorem fraccioContinua4_autovector_normalitzat_unic_2
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hF :
-      fraccioContinua4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z = 0) :
-    ∃! ψ : Estat4,
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ ∧
-      ψ 0 = 1 := by
-  obtain ⟨ψ, hψeig, hψ0⟩ :=
-    fraccioContinua4_implica_autovector_normalitzat
-      Ec Ej ng n z hEj hD1 hD2 hD3 hF
-  refine ⟨ψ, ⟨hψeig, hψ0⟩, ?_⟩
-  intro φ hφ
-  exact (eigenvector_normalized_unique_from_components
-    Ec Ej ng n z ψ φ hEj
-    hψeig hφ.1 hψ0 hφ.2).symm
-
--- La fracció contínua s'anul·la
--- si i només si existeix un autovector normalitzat.
-theorem fraccioContinua4_iff_autovector_normalitzat
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0) :
-    fraccioContinua4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z = 0 ↔
-      ∃ ψ : Estat4,
-        Hamiltonia4 Ec Ej ng n ψ = z • ψ ∧
-        ψ 0 = 1 := by
-  constructor
-  · intro hF
-    exact fraccioContinua4_implica_autovector_normalitzat
-      Ec Ej ng n z hEj hD1 hD2 hD3 hF
-  · rintro ⟨ψ, hψeig, hψ0⟩
-    exact
-      (fraccioContinua4_eq_zero_iff_esAutovalor
-        Ec Ej ng n z hD1 hD2 hD3).2
-        ⟨ψ, by
-          intro hzero
-          have hval := congrFun hzero 0
-          rw [hψ0] at hval
-          exact one_ne_zero hval,
-         hψeig⟩
-
--- La fracció contínua s'anul·la
--- si i només si existeix un únic autovector normalitzat.
-theorem fraccioContinua4_iff_autovector_normalitzat_unic
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0) :
-    fraccioContinua4
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z = 0 ↔
-      ∃! ψ : Estat4,
-        Hamiltonia4 Ec Ej ng n ψ = z • ψ ∧
-        ψ 0 = 1 := by
-  constructor
-  · intro hF
-    exact
-      fraccioContinua4_autovector_normalitzat_unic_2
-        Ec Ej ng n z hEj hD1 hD2 hD3 hF
-  · intro hUnique
-    obtain ⟨ψ, hψ⟩ := hUnique
-    exact
-      (fraccioContinua4_iff_autovector_normalitzat
-        Ec Ej ng n z hEj hD1 hD2 hD3).2
-        ⟨ψ, hψ.1⟩
-
--- Cada arrel del polinomi característic determina
--- un únic autovector normalitzat.
-theorem polinomiTransmon4_arrel_implica_autovector_normalitzat_unic
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hz :
-      (polinomiTransmon4 Ec Ej ng n).eval z = 0) :
-    ∃! ψ : Estat4,
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ ∧
-      ψ 0 = 1 := by
-  apply
-    fraccioContinua4_iff_autovector_normalitzat_unic
-      Ec Ej ng n z hEj hD1 hD2 hD3 |>.mp
-  exact
-    (polinomiTransmon4_eval_eq_zero_iff_fraccioContinua4_eq_zero
-      Ec Ej ng n z hD1 hD2 hD3).mp hz
-
--- Les arrels del polinomi característic
--- corresponen exactament als autovectors normalitzats únics.
-theorem polinomiTransmon4_iff_autovector_normalitzat_unic
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (hD1 :
-      D1
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD2 :
-      D2
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0)
-    (hD3 :
-      D3
-        (diagonalComplex Ec ng n 0)
-        (diagonalComplex Ec ng n 1)
-        (diagonalComplex Ec ng n 2)
-        (diagonalComplex Ec ng n 3)
-        (acoblament Ej) z ≠ 0) :
-    (polinomiTransmon4 Ec Ej ng n).eval z = 0 ↔
-      ∃! ψ : Estat4,
-        Hamiltonia4 Ec Ej ng n ψ = z • ψ ∧
-        ψ 0 = 1 := by
-  constructor
-  · intro hz
-    exact
-      polinomiTransmon4_arrel_implica_autovector_normalitzat_unic
-        Ec Ej ng n z hEj hD1 hD2 hD3 hz
-  · intro hUnique
-    obtain ⟨ψ, hψ⟩ := hUnique
-    apply
-      (polinomiTransmon4_eval_eq_zero_iff_fraccioContinua4_eq_zero
-        Ec Ej ng n z hD1 hD2 hD3).mpr
-    exact
-      (fraccioContinua4_iff_autovector_normalitzat
-        Ec Ej ng n z hEj hD1 hD2 hD3).mpr
-        ⟨ψ, hψ.1⟩
-
--- Caracterització espectral completa sense hipòtesis
--- sobre els pivots de la fracció contínua.
--- Caracterització espectral completa sense hipòtesis
--- sobre els pivots de la fracció contínua.
-theorem P4_iff_autovector_normalitzat_unic_sense_pivots
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0) :
-    (P4
-      (diagonalComplex Ec ng n 0)
-      (diagonalComplex Ec ng n 1)
-      (diagonalComplex Ec ng n 2)
-      (diagonalComplex Ec ng n 3)
-      (acoblament Ej)).eval z = 0 ↔
-    ∃! ψ : Estat4,
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ ∧
-      ψ 0 = 1 := by
-  constructor
-  · intro hz
-    obtain ⟨ψ, hψeig, hψ0⟩ :=
-      arrelP4_implica_autovector_normalitzat
-        Ec Ej ng n z hEj hz
-    refine ⟨ψ, ⟨hψeig, hψ0⟩, ?_⟩
-    intro φ hφ
-    exact (eigenvector_normalized_unique
-      Ec Ej ng n z ψ φ hEj
-      hψeig hφ.1 hψ0 hφ.2).symm
-  · intro hUnique
-    obtain ⟨ψ, hψ⟩ := hUnique
-    apply
-      (autovalor_iff_arrelP4 Ec Ej ng n z).mp
-    refine ⟨ψ, ?_, hψ.1.1⟩
-    · intro hzero
-      have hval := congrFun hzero 0
-      rw [hψ.1.2] at hval
-      exact one_ne_zero hval
-
--- Tot autovector no nul determina un únic
--- representant normalitzat amb primera component igual a 1.
-theorem eigenvector_normalized_exists_unique_general
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψ : ψ ≠ 0)
-    (heigen :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
-    ∃! φ : Estat4,
-      Hamiltonia4 Ec Ej ng n φ = z • φ ∧
-      φ 0 = 1 := by
-  exact
-    eigenvector_normalized_exists_unique
-      Ec Ej ng n z ψ hEj hψ heigen
-
--- Dos autovectors associats al mateix autovalor
--- no poden ser linealment independents.
-theorem eigenvectors_same_eigenvalue_not_independent
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ φ : Estat4)
-    (hEj : Ej ≠ 0)
-    (hψ : ψ ≠ 0)
-    (_hφ : φ ≠ 0)
-    (hψeig :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ)
-    (hφeig :
-      Hamiltonia4 Ec Ej ng n φ = z • φ) :
-    ¬ LinearIndependent ℂ ![ψ, φ] := by
-  intro hLI
-  obtain ⟨c, hc⟩ :=
-    eigenvectors_proportional
-      Ec Ej ng n z ψ φ hEj hψ hψeig hφeig
-  have hrel :
-      φ = c • ψ := hc
-  have hzero :
-      (-(c)) • ![ψ, φ] 0 +
-          (1 : ℂ) • ![ψ, φ] 1 = 0 := by
-    simp [hrel]
-  have h :
-      ∀ (g : Fin 2 → ℂ),
-        ∑ i, g i • ![ψ, φ] i = 0 →
-        ∀ i, g i = 0 :=
-    Fintype.linearIndependent_iff.mp hLI
-  have h' :
-      ∑ i : Fin 2, (![(-(c)), (1 : ℂ)] i) • ![ψ, φ] i = 0 := by
-    simp only [Fin.sum_univ_succ, Matrix.cons_val_zero]
-    simp [hrel]
-  have h'' := h (![(-(c)), (1 : ℂ)]) h'
-  have hsecond := h'' 1
-  norm_num at hsecond
-
--- Tot espai propi no trivial està generat per qualsevol
--- dels seus vectors no nuls.
-theorem espaiPropi_eq_span_singleton
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (ψ : Estat4)
-    (hψ : ψ ∈ espaiPropi Ec Ej ng n z)
-    (hψne : ψ ≠ 0) :
-    espaiPropi Ec Ej ng n z =
-      Submodule.span ℂ ({ψ} : Set Estat4) := by
-  apply le_antisymm
-  · intro φ hφ
-    obtain ⟨c, hc⟩ :=
-      espaiPropi_generat_per_un_vector
-        Ec Ej ng n z hEj ψ hψ hψne φ hφ
-    rw [hc]
-    exact Submodule.smul_mem _ _ (Submodule.subset_span (by simp))
-  · apply Submodule.span_le.mpr
-    intro φ hφ
-    simp only [Set.mem_singleton_iff] at hφ
-    rw [hφ]
-    exact hψ
-
--- Dos vectors no nuls d'un mateix espai propi
--- són necessàriament proporcionals.
-theorem espaiPropi_vectors_proporcionals
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (ψ φ : Estat4)
-    (hψ : ψ ∈ espaiPropi Ec Ej ng n z)
-    (hφ : φ ∈ espaiPropi Ec Ej ng n z)
-    (hψne : ψ ≠ 0) :
-    ∃ c : ℂ, φ = c • ψ := by
-  exact
-    espaiPropi_generat_per_un_vector
-      Ec Ej ng n z hEj ψ hψ hψne φ hφ
-
--- La representació d'un vector de l'espai propi
--- com a múltiple d'un autovector no nul és única.
-theorem espaiPropi_coefficient_unique
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hEj : Ej ≠ 0)
-    (ψ φ : Estat4)
-    (hψ : ψ ∈ espaiPropi Ec Ej ng n z)
-    (hφ : φ ∈ espaiPropi Ec Ej ng n z)
-    (hψne : ψ ≠ 0) :
-    ∃! c : ℂ, φ = c • ψ := by
-  obtain ⟨c, hc⟩ :=
-    espaiPropi_generat_per_un_vector
-      Ec Ej ng n z hEj ψ hψ hψne φ hφ
-  refine ⟨c, hc, ?_⟩
-  intro d hd
-  have hψ0 :
-      ψ 0 ≠ 0 :=
-    eigenvector_first_ne_zero
-      Ec Ej ng n z ψ hEj hψne
-      ((mem_espaiPropi_iff Ec Ej ng n z ψ).mp hψ)
-  have hcoord := congrFun hc 0
-  have hcoord' := congrFun hd 0
-  simp only [Pi.smul_apply, smul_eq_mul] at hcoord hcoord'
-  rw [hcoord] at hcoord'
-  exact (mul_right_cancel₀ hψ0 hcoord').symm
-
--- El polinomi característic del transmon és separable
--- quan el terme d'acoblament és no nul.
-noncomputable def matriuHamiltonia4
-    (Ec Ej ng : ℝ) (n : ℤ) :
-    Matrix (Fin 4) (Fin 4) ℂ :=
-  LinearMap.toMatrix'
-    (Hamiltonia4 Ec Ej ng n)
-
--- El polinomi característic del transmon és separable
--- quan el terme d'acoblament és no nul.
-theorem matriuHamiltonia4_hermitian
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    (matriuHamiltonia4 Ec Ej ng n).IsHermitian := by
-  rw [Matrix.IsHermitian]
-  apply Matrix.ext
-  intro i j
-  simp only [Matrix.conjTranspose_apply,
-    matriuHamiltonia4,
-    LinearMap.toMatrix'_apply,
-    Hamiltonia4]
   fin_cases i <;> fin_cases j <;>
-    simp [Complex.conj_ofReal]
+    norm_num [R1Transmon] at *
 
--- Les entrades d'una matriu hermítica satisfan
--- Aᵢⱼ = conj(Aⱼᵢ).
-theorem matriuHamiltonia4_entry_conj
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (i j : Fin 4) :
-    (matriuHamiltonia4 Ec Ej ng n) i j =
-      star ((matriuHamiltonia4 Ec Ej ng n) j i) := by
-  have h :=
-    matriuHamiltonia4_hermitian Ec Ej ng n
-  have hij := congrFun (congrFun h i) j
-  simpa only [Matrix.conjTranspose_apply] using hij.symm
+lemma R1_diag (r : ℝ) :
+    ∏ i : Fin 4, R1Transmon r i i = 1 := by
+  simp [R1Transmon, Fin.prod_univ_succ]
 
--- Els elements diagonals de la matriu Hamiltoniana
--- tenen part imaginària nul·la.
-theorem matriuHamiltonia4_diagonal_im
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (i : Fin 4) :
-    ((matriuHamiltonia4 Ec Ej ng n) i i).im = 0 := by
-  have h := matriuHamiltonia4_entry_conj Ec Ej ng n i i
-  have him := congrArg Complex.im h
-  simp at him
-  linarith
-
--- Els elements diagonals de la matriu Hamiltoniana
--- són exactament les energies diagonals del model.
-theorem matriuHamiltonia4_diagonal_eq
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (i : Fin 4) :
-    (matriuHamiltonia4 Ec Ej ng n) i i =
-      (energiaDiagonal Ec ng n i : ℂ) := by
-  simp only [matriuHamiltonia4, LinearMap.toMatrix'_apply]
-  simp only [Hamiltonia4, Pi.single]
-  fin_cases i <;>
-    norm_num [Pi.single, Function.update, Hamiltonia4]
-
--- Totes les entrades de la matriu Hamiltoniana
--- tenen part imaginària nul·la.
-theorem matriuHamiltonia4_entry_im
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (i j : Fin 4) :
-    ((matriuHamiltonia4 Ec Ej ng n) i j).im = 0 := by
-  simp only [matriuHamiltonia4, LinearMap.toMatrix'_apply]
-  fin_cases i <;> fin_cases j <;>
-    simp [Hamiltonia4, Complex.ofReal_im]
-
--- La matriu Hamiltoniana és simètrica.
-theorem matriuHamiltonia4_symmetric
-    (Ec Ej ng : ℝ)
-    (n : ℤ) :
-    (matriuHamiltonia4 Ec Ej ng n).IsSymm := by
-  rw [Matrix.IsSymm]
-  apply Matrix.ext
-  intro i j
-  have h := matriuHamiltonia4_entry_conj Ec Ej ng n i j
-  have hjm := matriuHamiltonia4_entry_im Ec Ej ng n j i
-  have hreal :
-      star (matriuHamiltonia4 Ec Ej ng n j i) =
-        matriuHamiltonia4 Ec Ej ng n j i := by
-    exact Complex.conj_eq_iff_im.mpr hjm
-  change matriuHamiltonia4 Ec Ej ng n j i =
-    matriuHamiltonia4 Ec Ej ng n i j
-  calc
-    matriuHamiltonia4 Ec Ej ng n j i =
-        star (matriuHamiltonia4 Ec Ej ng n j i) := hreal.symm
-    _ = matriuHamiltonia4 Ec Ej ng n i j := h.symm
-
--- Tot vector propi de l'operador és vector propi de la
--- representació matricial explícita.
-theorem eigenvector_implica_matrix_eigenvector
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4)
-    (heigen :
-      Hamiltonia4 Ec Ej ng n ψ = z • ψ) :
-    (fun i => ∑ j : Fin 4,
-      Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
-        z • ψ := by
-  rw [← Hamiltonia4_eq_matrix Ec Ej ng n ψ]
-  exact heigen
-
--- Tot vector propi de la representació matricial explícita
--- és vector propi de l'operador Hamiltonia4.
-theorem matrix_eigenvector_implica_eigenvector
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4)
-    (heigen :
-      (fun i => ∑ j : Fin 4,
-        Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
-          z • ψ) :
-    Hamiltonia4 Ec Ej ng n ψ = z • ψ := by
-  rw [Hamiltonia4_eq_matrix]
-  exact heigen
-
--- Equivalència entre les representacions operatorial i matricial
--- de l'equació de valors propis del transmon.
-theorem eigenvector_iff_matrix_eigenvector
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (ψ : Estat4) :
-    Hamiltonia4 Ec Ej ng n ψ = z • ψ ↔
-      (fun i => ∑ j : Fin 4,
-        Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
-          z • ψ := by
-  constructor
-  · intro h
-    exact eigenvector_implica_matrix_eigenvector
-      Ec Ej ng n z ψ h
-  · intro h
-    exact matrix_eigenvector_implica_eigenvector
-      Ec Ej ng n z ψ h
-
--- Tot autovalor de l'operador Hamiltonià és autovalor
--- de la matriu explícita.
-theorem eigenvalue_implica_matrix_eigenvalue
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hz : EsAutovalor Ec Ej ng n z) :
-    ∃ ψ : Estat4, ψ ≠ 0 ∧
-      (fun i => ∑ j : Fin 4,
-        Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
-          z • ψ := by
-  obtain ⟨ψ, hψ, heigen⟩ := hz
-  refine ⟨ψ, hψ, ?_⟩
-  exact
-    (eigenvector_iff_matrix_eigenvector
-      Ec Ej ng n z ψ).mp heigen
-
--- Tot autovalor de la matriu explícita és autovalor
--- de l'operador Hamiltonià.
-theorem matrix_eigenvalue_implica_eigenvalue
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hmat :
-      ∃ ψ : Estat4, ψ ≠ 0 ∧
-        (fun i => ∑ j : Fin 4,
-          Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
-            z • ψ) :
-    EsAutovalor Ec Ej ng n z := by
-  obtain ⟨ψ, hψ, heigen⟩ := hmat
-  refine ⟨ψ, hψ, ?_⟩
-  exact
-    (eigenvector_iff_matrix_eigenvector
-      Ec Ej ng n z ψ).mpr heigen
-
--- Equivalència entre els autovalors de l'operador
--- Hamiltonià i els de la seua representació matricial.
-theorem eigenvalue_iff_matrix_eigenvalue
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ) :
-    EsAutovalor Ec Ej ng n z ↔
-      ∃ ψ : Estat4, ψ ≠ 0 ∧
-        (fun i => ∑ j : Fin 4,
-          Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
-            z • ψ := by
-  constructor
-  · exact eigenvalue_implica_matrix_eigenvalue
-      Ec Ej ng n z
-  · exact matrix_eigenvalue_implica_eigenvalue
-      Ec Ej ng n z
-
--- Tots els autovalors del Hamiltonià de quatre nivells
--- són nombres reals.
-theorem autovalor_transmon4_es_real
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hz : EsAutovalor Ec Ej ng n z) :
-    z.im = 0 := by
-  have harrel :=
-    (autovalor_iff_arrelP4 Ec Ej ng n z).mp hz
-  exact P4_arrel_es_real Ec Ej ng n z harrel
-
--- Tots els valors propis de la matriu explícita
--- del Hamiltonià de quatre nivells són reals.
-theorem matrix_eigenvalue_es_real
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : ℂ)
-    (hmat :
-      ∃ ψ : Estat4, ψ ≠ 0 ∧
-        (fun i => ∑ j : Fin 4,
-          Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
-            z • ψ) :
-    z.im = 0 := by
-  apply autovalor_transmon4_es_real Ec Ej ng n z
-  exact
-    matrix_eigenvalue_implica_eigenvalue
-      Ec Ej ng n z hmat
-
--- Els vectors propis de la matriu explícita associats
--- a autovalors diferents són ortogonals.
-theorem matrix_eigenvectors_orthogonal_of_distinct
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z w : ℂ)
-    (ψ φ : Estat4)
-    (hψ : ψ ≠ 0)
-    (_hφ : φ ≠ 0)
-    (hzw : z ≠ w)
-    (hψeig :
-      (fun i => ∑ j : Fin 4,
-        Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
-          z • ψ)
-    (hφeig :
-      (fun i => ∑ j : Fin 4,
-        Hamiltonia4Matrix Ec Ej ng n i j * φ j) =
-          w • φ) :
-    producteIntern4 ψ φ = 0 := by
-  have hz :=
-    matrix_eigenvalue_es_real Ec Ej ng n z
-      ⟨ψ, hψ, hψeig⟩
-  exact
-    eigenvectors_orthogonal_of_distinct
-      Ec Ej ng n z w ψ φ hz hzw
-      (matrix_eigenvector_implica_eigenvector
-        Ec Ej ng n z ψ hψeig)
-      (matrix_eigenvector_implica_eigenvector
-        Ec Ej ng n w φ hφeig)
-
--- Dos autovectors no nuls de la matriu explícita
--- associats a autovalors diferents són vectors diferents.
-theorem matrix_eigenvectors_distinct
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z w : ℂ)
-    (ψ φ : Estat4)
-    (hψ : ψ ≠ 0)
-    (hφ : φ ≠ 0)
-    (hzw : z ≠ w)
-    (hψeig :
-      (fun i => ∑ j : Fin 4,
-        Hamiltonia4Matrix Ec Ej ng n i j * ψ j) =
-          z • ψ)
-    (hφeig :
-      (fun i => ∑ j : Fin 4,
-        Hamiltonia4Matrix Ec Ej ng n i j * φ j) =
-          w • φ) :
-    ψ ≠ φ := by
-  have hz :=
-    matrix_eigenvalue_es_real Ec Ej ng n z
-      ⟨ψ, hψ, hψeig⟩
-  exact
-    eigenvectors_distinct
-      Ec Ej ng n z w ψ φ
-      hψ hφ hz hzw
-      (matrix_eigenvector_implica_eigenvector
-        Ec Ej ng n z ψ hψeig)
-      (matrix_eigenvector_implica_eigenvector
-        Ec Ej ng n w φ hφeig)
-
--- Ortonormalitat d'una família d'autovectors
--- de la matriu explícita del transmon.
-theorem familia_autovectors_matriu_ortonormal
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (z : Fin 4 → ℂ)
-    (ψ : Fin 4 → Estat4)
-    (hψ : ∀ i, ψ i ≠ 0)
-    (hinj : Function.Injective z)
-    (heigen :
-      ∀ i,
-        (fun k => ∑ j : Fin 4,
-          Hamiltonia4Matrix Ec Ej ng n k j * ψ i j) =
-            z i • ψ i) :
-    ∀ i j,
-      producteIntern4
-        (estatNormalitzat4 (ψ i) (hψ i))
-        (estatNormalitzat4 (ψ j) (hψ j)) =
-          if i = j then 1 else 0 := by
-  intro i j
-  by_cases hij : i = j
-  · subst j
-    simp only
-    exact estatNormalitzat4_norma_unitaria
-      (ψ i) (hψ i)
-  · have hzw : z i ≠ z j := by
-      intro heq
-      apply hij
-      exact hinj heq
-    have hz :=
-      matrix_eigenvalue_es_real Ec Ej ng n (z i)
-        ⟨ψ i, hψ i, heigen i⟩
-    rw [ite_eq_right hij]
-    exact estatNormalitzat4_ortogonals
-      Ec Ej ng n (z i) (z j)
-      (ψ i) (ψ j)
-      (hψ i) (hψ j)
-      hz hzw
-      (matrix_eigenvector_implica_eigenvector
-        Ec Ej ng n (z i) (ψ i) (heigen i))
-      (matrix_eigenvector_implica_eigenvector
-        Ec Ej ng n (z j) (ψ j) (heigen j))
-
--- Tota arrel del polinomi característic
--- és un dels quatre autovalors espectrals.
-theorem arrelTransmon4_eq_autovalorEspectral
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0)
-    (z : ℂ)
-    (hz :
-      (polinomiTransmon4 Ec Ej ng n).eval z = 0) :
-    ∃ j : Fin 4,
-      z = autovalorsEspectrals4 Ec Ej ng n j := by
-  rw [polinomiTransmon4_eval_eq_prod_autovalors
-    Ec Ej ng n hEj z] at hz
-  have hzero :
-      ∃ j : Fin 4,
-        z - autovalorsEspectrals4 Ec Ej ng n j = 0 := by
-    by_contra h
-    push Not at h
-    have hne :
-        ∀ j : Fin 4,
-          z - autovalorsEspectrals4 Ec Ej ng n j ≠ 0 :=
-      h
-    have hprod :
-        ∏ j : Fin 4,
-          (z - autovalorsEspectrals4 Ec Ej ng n j) ≠ 0 := by
-      apply Finset.prod_ne_zero_iff.mpr
-      intro j hj
-      exact hne j
-    exact hprod hz
-  obtain ⟨j, hj⟩ := hzero
-  exact ⟨j, sub_eq_zero.mp hj⟩
-
-  -- Un nombre complex és arrel del polinomi característic
--- si i només si és un dels quatre autovalors espectrals.
-theorem autovalorEspectral4_és_arrel_iff
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0)
-    (z : ℂ) :
-    (polinomiTransmon4 Ec Ej ng n).eval z = 0 ↔
-      ∃ j : Fin 4,
-        z = autovalorsEspectrals4 Ec Ej ng n j := by
-  constructor
-  · exact
-      arrelTransmon4_eq_autovalorEspectral
-        Ec Ej ng n hEj z
-  · rintro ⟨j, rfl⟩
-    exact autovalorEspectral4_es_arrel
-      Ec Ej ng n j
-
--- Els quatre autovalors espectrals del transmon
--- són diferents dos a dos quan Ej és no nul.
-theorem autovalorsEspectrals4_distints
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0)
-    (i j : Fin 4)
-    (hij : i ≠ j) :
-    autovalorsEspectrals4 Ec Ej ng n i ≠
-      autovalorsEspectrals4 Ec Ej ng n j := by
-  intro heq
-  have hinj :=
-    autovalorsEspectrals4_injective
-      Ec Ej ng n hEj
-  exact hij (hinj heq)
-
--- El polinomi característic del transmon és separable
--- quan el terme d'acoblament és no nul.
-theorem coprime_X_sub_C
-    (a b : ℂ)
-    (hab : a ≠ b) :
-    IsCoprime
-      (Polynomial.X - Polynomial.C a)
-      (Polynomial.X - Polynomial.C b) := by
-  let c : ℂ := (b - a)⁻¹
-  have hc : c * (b - a) = 1 := by
-    dsimp [c]
-    exact inv_mul_cancel₀ (sub_ne_zero.mpr hab.symm)
-  refine ⟨Polynomial.C c, -Polynomial.C c, ?_⟩
-  have h :
-      Polynomial.C c * (Polynomial.X - Polynomial.C a) +
-        -Polynomial.C c * (Polynomial.X - Polynomial.C b) =
-        Polynomial.C (c * (b - a)) := by
-    calc
-      _ = Polynomial.C c * Polynomial.X -
-          Polynomial.C (c * a) -
-          (Polynomial.C c * Polynomial.X -
-            Polynomial.C (c * b)) := by
-              simp only [mul_sub, neg_mul, Polynomial.C_mul]
-              abel
-      _ = Polynomial.C (-(c * a) + c * b) := by
-        simp only [Polynomial.C_add, Polynomial.C_neg]
-        ring
-      _ = Polynomial.C (c * (b - a)) := by
-        congr 1
-        ring
-  rw [h, hc]
-  simp
-
-theorem polinomiTransmon4_separable
-    (Ec Ej ng : ℝ)
-    (n : ℤ)
-    (hEj : Ej ≠ 0) :
-    (polinomiTransmon4 Ec Ej ng n).Separable := by
-  rw [polinomiTransmon4_eq_prod_autovalors_fin
-    Ec Ej ng n hEj]
-  apply Polynomial.separable_prod
+theorem det_R1Transmon (r : ℝ) :
+    (R1Transmon r).det = 1 := by
+  rw [Matrix.det_of_isLowerTriangular]
+  · exact R1_diag r
   · intro i j hij
-    apply coprime_X_sub_C--factors_X_sub_C_coprime
-    intro heq
-    apply hij
-    exact autovalorsEspectrals4_injective
-      Ec Ej ng n hEj heq
-  · intro i
-    exact Polynomial.separable_X_sub_C
+    fin_cases i <;> fin_cases j <;>
+      norm_num [R1Transmon] at *
+
+-- El determinant de L1 és igual a 1.
+theorem L1_diag (r : ℝ) :
+    ∏ i : Fin 4, L1Transmon r i i = 1 := by
+  simp [L1Transmon, Fin.prod_univ_succ]
+
+theorem det_L1Transmon (r : ℝ) :
+    (L1Transmon r).det = 1 := by
+  rw [Matrix.det_of_isUpperTriangular]
+  · exact L1_diag r
+  · intro i j hij
+    fin_cases i <;> fin_cases j <;>
+      norm_num [L1Transmon] at *
+
+-- Representació real de la matriu Hamiltoniana de quatre nivells.
+noncomputable def Hamiltonia4RealMatrix
+    (Ec Ej ng : ℝ) (n : ℤ) :
+    Matrix (Fin 4) (Fin 4) ℝ :=
+  fun i j =>
+    if i = j then
+      energiaDiagonal Ec ng n i
+    else if i.val + 1 = j.val ∨
+            j.val + 1 = i.val then
+      -(Ej / 2)
+    else
+      0
+
+-- Coeficient de la primera transformació.
+noncomputable def r1Coefficient
+    (Ec Ej ng : ℝ)
+    (n : ℤ) : ℝ :=
+  (Ej / 2) / energiaDiagonal Ec ng n 3
+
+-- La primera transformació anul·la l'acoblament
+-- entre els nivells 2 i 3.
+theorem r1_elimina_acoblament
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hden : energiaDiagonal Ec ng n 3 ≠ 0) :
+    -(Ej / 2) +
+      r1Coefficient Ec Ej ng n *
+        energiaDiagonal Ec ng n 3 = 0 := by
+  unfold r1Coefficient
+  field_simp
+  <;> ring
+
+-- L'element (3,2) de la matriu Hamiltoniana
+-- correspon al terme d'acoblament -Ej/2.
+theorem Hamiltonia4RealMatrix_entry_32
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    Hamiltonia4RealMatrix Ec Ej ng n
+      (3 : Fin 4) (2 : Fin 4) = -(Ej / 2) := by
+  simp [Hamiltonia4RealMatrix]
+
+-- L'element diagonal (3,3) de la matriu
+-- Hamiltoniana és l'energia del nivell 3.
+theorem Hamiltonia4RealMatrix_entry_33
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    Hamiltonia4RealMatrix Ec Ej ng n
+      (3 : Fin 4) (3 : Fin 4) =
+        energiaDiagonal Ec ng n 3 := by
+  simp [Hamiltonia4RealMatrix]
+
+-- L'element (2,3) de la matriu Hamiltoniana
+-- correspon també al terme d'acoblament -Ej/2.
+theorem Hamiltonia4RealMatrix_entry_23
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    Hamiltonia4RealMatrix Ec Ej ng n
+      (2 : Fin 4) (3 : Fin 4) = -(Ej / 2) := by
+  simp [Hamiltonia4RealMatrix]
+
+-- La fila 3 de L1 conserva únicament
+-- l'element diagonal.
+theorem L1Transmon_row3
+    (r : ℝ) :
+    ∀ j : Fin 4,
+      L1Transmon r (3 : Fin 4) j =
+        if j = 3 then 1 else 0 := by
+  intro j
+  fin_cases j <;> norm_num [L1Transmon]
+
+-- La columna 2 de R1 conté el coeficient r
+-- en la fila 3 i zeros en les altres files.
+theorem R1Transmon_col2
+    (r : ℝ) :
+    ∀ i : Fin 4,
+      R1Transmon r i (2 : Fin 4) =
+        if i = 2 then 1 else if i = 3 then r else 0 := by
+  intro i
+  fin_cases i <;> norm_num [R1Transmon]
+
+-- L'entrada (3,2) del producte H * R1
+-- és la suma del terme d'acoblament i r
+-- multiplicat per l'energia diagonal del nivell 3.
+theorem Hamiltonia4RealMatrix_mul_R1_entry_32
+    (Ec Ej ng r : ℝ)
+    (n : ℤ) :
+    (Hamiltonia4RealMatrix Ec Ej ng n *
+      R1Transmon r) (3 : Fin 4) (2 : Fin 4) =
+        -(Ej / 2) +
+          r * energiaDiagonal Ec ng n 3 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    Hamiltonia4RealMatrix, R1Transmon]
+  <;> ring
+
+-- El coeficient r1 anul·la l'entrada (3,2)
+-- del producte H * R1.
+theorem r1_cancella_entry_32
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hden : energiaDiagonal Ec ng n 3 ≠ 0) :
+    (Hamiltonia4RealMatrix Ec Ej ng n *
+      R1Transmon (r1Coefficient Ec Ej ng n))
+        (3 : Fin 4) (2 : Fin 4) = 0 := by
+  rw [Hamiltonia4RealMatrix_mul_R1_entry_32]
+  exact r1_elimina_acoblament Ec Ej ng n hden
+
+-- L'entrada (2,3) del producte L1 * H
+-- és el terme d'acoblament més r multiplicat
+-- per l'energia diagonal del nivell 3.
+theorem L1Transmon_mul_H_entry_23
+    (Ec Ej ng r : ℝ)
+    (n : ℤ) :
+    (L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n)
+        (2 : Fin 4) (3 : Fin 4) =
+      -(Ej / 2) +
+        r * energiaDiagonal Ec ng n 3 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, Hamiltonia4RealMatrix]
+
+-- El coeficient r1 anul·la l'entrada (2,3)
+-- del producte L1 * H.
+theorem r1_cancella_entry_23
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hden : energiaDiagonal Ec ng n 3 ≠ 0) :
+    (L1Transmon (r1Coefficient Ec Ej ng n) *
+      Hamiltonia4RealMatrix Ec Ej ng n)
+        (2 : Fin 4) (3 : Fin 4) = 0 := by
+  rw [L1Transmon_mul_H_entry_23]
+  exact r1_elimina_acoblament Ec Ej ng n hden
+
+-- La columna 3 de R1 és la columna canònica.
+theorem R1Transmon_col3
+    (r : ℝ) :
+    ∀ i : Fin 4,
+      R1Transmon r i (3 : Fin 4) =
+        if i = 3 then 1 else 0 := by
+  intro i
+  fin_cases i <;> norm_num [R1Transmon]
+
+-- La multiplicació per R1 conserva l'entrada (2,3)
+-- perquè la columna 3 de R1 és canònica.
+theorem L1_H_R1_entry_23
+    (Ec Ej ng r : ℝ)
+    (n : ℤ) :
+    ((L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon r) (2 : Fin 4) (3 : Fin 4) =
+    (L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n)
+        (2 : Fin 4) (3 : Fin 4) := by
+  simp [Matrix.mul_apply, R1Transmon_col3]
+
+-- La primera transformació anul·la l'acoblament
+-- entre els nivells 2 i 3 en el producte complet L1 * H * R1.
+theorem r1_elimina_acoblament_complet_23
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hden : energiaDiagonal Ec ng n 3 ≠ 0) :
+    ((L1Transmon (r1Coefficient Ec Ej ng n) *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon (r1Coefficient Ec Ej ng n))
+        (2 : Fin 4) (3 : Fin 4) = 0 := by
+  rw [L1_H_R1_entry_23]
+  rw [r1_cancella_entry_23 Ec Ej ng n hden]
+
+-- La primera transformació anul·la l'acoblament
+-- entre els nivells 3 i 2 en el producte complet L1 * H * R1.
+theorem r1_elimina_acoblament_complet_32
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hden : energiaDiagonal Ec ng n 3 ≠ 0) :
+    ((L1Transmon (r1Coefficient Ec Ej ng n) *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon (r1Coefficient Ec Ej ng n))
+        (3 : Fin 4) (2 : Fin 4) = 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon, Hamiltonia4RealMatrix,
+    r1Coefficient, Matrix.vecMul, Matrix.vecHead,
+    Matrix.vecTail]
+  field_simp
+  <;> ring
+
+-- La primera transformació conserva l'element
+-- diagonal (3,3) de la matriu Hamiltoniana.
+theorem r1_conserva_diagonal_33
+    (Ec Ej ng r : ℝ)
+    (n : ℤ) :
+    ((L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon r) (3 : Fin 4) (3 : Fin 4) =
+        energiaDiagonal Ec ng n 3 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon, Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- Correcció de l'energia diagonal del nivell 2
+-- després de la primera transformació L1 * H * R1.
+theorem r1_correccio_diagonal_22
+    (Ec Ej ng r : ℝ)
+    (n : ℤ) :
+    ((L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon r) (2 : Fin 4) (2 : Fin 4) =
+      energiaDiagonal Ec ng n 2
+        - Ej * r
+        + r ^ 2 * energiaDiagonal Ec ng n 3 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon, Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- Correcció explícita de l'energia del nivell 2
+-- després d'aplicar la primera transformació.
+theorem r1_correccio_diagonal_22_explicita
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hden : energiaDiagonal Ec ng n 3 ≠ 0) :
+    ((L1Transmon (r1Coefficient Ec Ej ng n) *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon (r1Coefficient Ec Ej ng n))
+        (2 : Fin 4) (2 : Fin 4) =
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) := by
+  rw [r1_correccio_diagonal_22]
+  unfold r1Coefficient
+  field_simp [hden]
+  <;> ring
+
+-- Coeficient de la segona transformació,
+-- calculat amb l'energia corregida del nivell 2.
+noncomputable def r2Coefficient
+    (Ec Ej ng : ℝ)
+    (n : ℤ) : ℝ :=
+  (Ej / 2) /
+    (energiaDiagonal Ec ng n 2 -
+      Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))
+
+-- El coeficient r2 elimina l'acoblament
+-- utilitzant l'energia corregida del nivell 2.
+theorem r2_elimina_acoblament
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (hden :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    -(Ej / 2) +
+      r2Coefficient Ec Ej ng n *
+        (energiaDiagonal Ec ng n 2 -
+          Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3)) = 0 := by
+  unfold r2Coefficient
+  field_simp
+  have hA :
+      energiaDiagonal Ec ng n 2 * 4 *
+        energiaDiagonal Ec ng n 3 - Ej ^ 2 ≠ 0 := by
+    intro h
+    apply hden
+    field_simp [h3]
+    nlinarith [h]
+  rw [div_self hA]
+  <;> ring
+
+-- Segona matriu de transformació per la dreta.
+noncomputable def R2Transmon
+    (r : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  !![
+    1, 0, 0, 0;
+    0, 1, 0, 0;
+    0, r, 1, 0;
+    0, 0, 0, 1
+  ]
+
+-- Segona matriu de transformació per l'esquerra.
+noncomputable def L2Transmon
+    (r : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  !![
+    1, 0, 0, 0;
+    0, 1, r, 0;
+    0, 0, 1, 0;
+    0, 0, 0, 1
+  ]
+
+-- L'entrada (2,1) després de la segona
+-- transformació depèn de les entrades (2,1)
+-- i (2,2) de la matriu original.
+lemma L2_M_R2_entry_21
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L2Transmon r * M) *
+      R2Transmon r) (2 : Fin 4) (1 : Fin 4) =
+      M 2 1 + r * M 2 2 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L2Transmon, R2Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- L'entrada (1,2) després de la segona
+-- transformació depèn de les entrades (1,2)
+-- i (2,2) de la matriu original.
+lemma L2_M_R2_entry_12
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L2Transmon r * M) *
+      R2Transmon r) (1 : Fin 4) (2 : Fin 4) =
+      M 1 2 + r * M 2 2 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L2Transmon, R2Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- La primera transformació conserva l'entrada
+-- (2,1) de la Hamiltoniana.
+theorem r1_conserva_acoblament_21
+    (Ec Ej ng r : ℝ)
+    (n : ℤ) :
+    ((L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon r) (2 : Fin 4) (1 : Fin 4) =
+        -(Ej / 2) := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon, Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- La segona transformació elimina l'acoblament
+-- (2,1) després de la primera transformació.
+theorem r2_elimina_acoblament_complet_21
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (hden :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    ((L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n))) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (2 : Fin 4) (1 : Fin 4) = 0 := by
+  rw [L2_M_R2_entry_21]
+  rw [r1_conserva_acoblament_21]
+  rw [r1_correccio_diagonal_22_explicita
+    Ec Ej ng n h3]
+  exact r2_elimina_acoblament Ec Ej ng n h3 hden
+
+-- La primera transformació conserva l'acoblament (1,2).
+theorem r1_conserva_acoblament_12
+    (Ec Ej ng r : ℝ)
+    (n : ℤ) :
+    ((L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon r) (1 : Fin 4) (2 : Fin 4) =
+        -(Ej / 2) := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon, Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- La segona transformació elimina l'acoblament
+-- simètric (1,2) després de la primera transformació.
+theorem r2_elimina_acoblament_complet_12
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (hden :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    ((L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n))) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (1 : Fin 4) (2 : Fin 4) = 0 := by
+  rw [L2_M_R2_entry_12]
+  rw [r1_conserva_acoblament_12]
+  rw [r1_correccio_diagonal_22_explicita
+    Ec Ej ng n h3]
+  exact r2_elimina_acoblament Ec Ej ng n h3 hden
+
+-- L'entrada diagonal (1,1) després de la segona
+-- transformació.
+lemma L2_M_R2_entry_11
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L2Transmon r * M) *
+      R2Transmon r) (1 : Fin 4) (1 : Fin 4) =
+      M 1 1 + r * M 2 1 +
+        r * M 1 2 + r ^ 2 * M 2 2 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L2Transmon, R2Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- La primera transformació conserva l'energia
+-- diagonal del nivell 1.
+theorem r1_conserva_diagonal_11
+    (Ec Ej ng r : ℝ)
+    (n : ℤ) :
+    ((L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon r) (1 : Fin 4) (1 : Fin 4) =
+        energiaDiagonal Ec ng n 1 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon, Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- Correcció explícita de l'energia del nivell 1
+-- després de les dues primeres transformacions.
+theorem r2_correccio_diagonal_11
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (hden :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    ((L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n))) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (1 : Fin 4) (1 : Fin 4) =
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) := by
+  rw [L2_M_R2_entry_11]
+  rw [r1_conserva_diagonal_11]
+  rw [r1_conserva_acoblament_12]
+  rw [r1_conserva_acoblament_21]
+  rw [r1_correccio_diagonal_22_explicita
+    Ec Ej ng n h3]
+  unfold r2Coefficient
+  have hA :
+      energiaDiagonal Ec ng n 2 * 4 *
+        energiaDiagonal Ec ng n 3 - Ej ^ 2 ≠ 0 := by
+    intro h
+    apply hden
+    field_simp [h3]
+    nlinarith [h]
+  field_simp [h3, hA]
+  <;> ring
+
+-- Coeficient de la tercera transformació,
+-- calculat amb l'energia corregida del nivell 1.
+noncomputable def r3Coefficient
+    (Ec Ej ng : ℝ)
+    (n : ℤ) : ℝ :=
+  (Ej / 2) /
+    (energiaDiagonal Ec ng n 1 -
+      Ej ^ 2 /
+        (4 * (energiaDiagonal Ec ng n 2 -
+          Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))))
+
+-- El coeficient r3 elimina l'últim acoblament
+-- utilitzant l'energia corregida del nivell 1.
+theorem r3_elimina_acoblament
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 / (4 * (energiaDiagonal Ec ng n 2 -
+          Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    -(Ej / 2) +
+      r3Coefficient Ec Ej ng n *
+        (energiaDiagonal Ec ng n 1 -
+          Ej ^ 2 /
+            (4 * (energiaDiagonal Ec ng n 2 -
+              Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3)))) = 0 := by
+  unfold r3Coefficient
+  have hA :
+      energiaDiagonal Ec ng n 2 * 4 *
+        energiaDiagonal Ec ng n 3 - Ej ^ 2 ≠ 0 := by
+    intro h
+    apply h2
+    field_simp [h3]
+    nlinarith [h]
+  have hB :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 * energiaDiagonal Ec ng n 3 /
+          (4 * energiaDiagonal Ec ng n 2 *
+            energiaDiagonal Ec ng n 3 - Ej ^ 2) ≠ 0 := by
+    intro h
+    apply h1
+    rw [show
+      Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) =
+        Ej ^ 2 * energiaDiagonal Ec ng n 3 /
+          (4 * energiaDiagonal Ec ng n 2 *
+            energiaDiagonal Ec ng n 3 - Ej ^ 2) by
+      field_simp [h3, hA]
+      <;> ring]
+    exact h
+  field_simp [h3, hA, hB]
+  <;> ring
+
+-- Tercera matriu de transformació per la dreta.
+noncomputable def R3Transmon
+    (r : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  !![
+    1, 0, 0, 0;
+    r, 1, 0, 0;
+    0, 0, 1, 0;
+    0, 0, 0, 1
+  ]
+
+-- Tercera matriu de transformació per l'esquerra.
+noncomputable def L3Transmon
+    (r : ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  !![
+    1, r, 0, 0;
+    0, 1, 0, 0;
+    0, 0, 1, 0;
+    0, 0, 0, 1
+  ]
+
+lemma R3Transmon_col0 (r : ℝ) :
+    ∀ i : Fin 4,
+      R3Transmon r i (0 : Fin 4) =
+        if i = 0 then 1 else if i = 1 then r else 0 := by
+  intro i
+  fin_cases i <;> norm_num [R3Transmon]
+
+lemma L3Transmon_row1 (r : ℝ) :
+    ∀ j : Fin 4,
+      L3Transmon r (1 : Fin 4) j =
+        if j = 1 then 1 else 0 := by
+  intro j
+  fin_cases j <;> norm_num [L3Transmon]
+
+-- L'entrada (1,0) després de la tercera
+-- transformació depèn de les entrades (1,0)
+-- i (1,1) de la matriu original.
+lemma L3_M_R3_entry_10
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (1 : Fin 4) (0 : Fin 4) =
+      M 1 0 + r * M 1 1 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L3Transmon, R3Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- Les dues primeres transformacions conserven
+-- l'acoblament entre els nivells 0 i 1.
+theorem r12_conserva_acoblament_10
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    ((L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n))) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (1 : Fin 4) (0 : Fin 4) = -(Ej / 2) := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- La tercera transformació elimina l'acoblament
+-- (1,0) després de les dues transformacions anteriors.
+theorem r3_elimina_acoblament_complet_10
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (1 : Fin 4) (0 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_10]
+  rw [r12_conserva_acoblament_10]
+  rw [r2_correccio_diagonal_11
+    Ec Ej ng n h3 h2]
+  exact r3_elimina_acoblament Ec Ej ng n h3 h2 h1
+
+-- L'entrada (0,1) després de la tercera
+-- transformació depèn de les entrades (0,1)
+-- i (1,1) de la matriu original.
+lemma L3_M_R3_entry_01
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (0 : Fin 4) (1 : Fin 4) =
+      M 0 1 + r * M 1 1 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L3Transmon, R3Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- Les dues primeres transformacions conserven
+-- l'acoblament entre els nivells 0 i 1.
+theorem r12_conserva_acoblament_01
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    ((L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n))) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (0 : Fin 4) (1 : Fin 4) = -(Ej / 2) := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- La tercera transformació elimina l'acoblament
+-- (0,1) després de les dues transformacions anteriors.
+theorem r3_elimina_acoblament_complet_01
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (0 : Fin 4) (1 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_01]
+  rw [r12_conserva_acoblament_01]
+  rw [r2_correccio_diagonal_11
+    Ec Ej ng n h3 h2]
+  exact r3_elimina_acoblament Ec Ej ng n h3 h2 h1
+
+lemma L3_M_R3_entry_02
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (0 : Fin 4) (2 : Fin 4) =
+      M 0 2 + r * M 1 2 := by
+  simp only [Matrix.mul_apply]
+  have hcol : ∀ i : Fin 4,
+      R3Transmon r i (2 : Fin 4) =
+        if i = 2 then 1 else 0 := by
+    intro i
+    fin_cases i <;> norm_num [R3Transmon]
+  have hrow : ∀ j : Fin 4,
+      L3Transmon r (0 : Fin 4) j =
+        if j = 0 then 1 else if j = 1 then r else 0 := by
+    intro j
+    fin_cases j <;> norm_num [L3Transmon]
+  simp_rw [hcol, hrow]
+  simp [Fin.sum_univ_succ]
+
+lemma transformacio_conserva_zero_02_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (0 : Fin 4) (2 : Fin 4) = 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    r1Coefficient, r2Coefficient,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- L'acoblament entre els nivells 1 i 2 desapareix
+-- després de les transformacions L1, R1, L2 i R2.
+lemma transformacio_conserva_zero_12_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (1 : Fin 4) (2 : Fin 4) = 0 := by
+  rw [L2_M_R2_entry_12]
+  rw [r1_conserva_acoblament_12]
+  rw [r1_correccio_diagonal_22_explicita
+    Ec Ej ng n h3]
+  unfold r2Coefficient
+  have hden :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0 := h2
+  calc
+    -(Ej / 2) +
+        (Ej / 2) /
+          (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3)) *
+          (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3)) = 0 := by
+      rw [div_mul_cancel₀ (Ej / 2) hden]
+      ring
+
+-- Les tres transformacions no creen un acoblament
+-- entre els nivells 0 i 2.
+theorem transformacio_conserva_zero_02
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (0 : Fin 4) (2 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_02]
+  rw [transformacio_conserva_zero_02_despres_R2]
+  rw [transformacio_conserva_zero_12_despres_R2
+    Ec Ej ng n h3 h2]
+  ring
+
+-- L'entrada (2,0) després de la tercera
+-- transformació depèn de les entrades (2,0)
+-- i (2,1) de la matriu original.
+lemma L3_M_R3_entry_20
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (2 : Fin 4) (0 : Fin 4) =
+      M 2 0 + r * M 2 1 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L3Transmon, R3Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma transformacio_conserva_zero_20_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (2 : Fin 4) (0 : Fin 4) = 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    r1Coefficient, r2Coefficient,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma transformacio_conserva_zero_21_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (2 : Fin 4) (1 : Fin 4) = 0 := by
+  exact r2_elimina_acoblament_complet_21
+    Ec Ej ng n h3 h2
+
+-- Les tres transformacions no creen un acoblament
+-- entre els nivells 2 i 0.
+theorem transformacio_conserva_zero_20
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (2 : Fin 4) (0 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_20]
+  rw [transformacio_conserva_zero_20_despres_R2
+    Ec Ej ng n]
+  rw [transformacio_conserva_zero_21_despres_R2
+    Ec Ej ng n h3 h2]
+  ring
+
+-- L'entrada (0,3) continua sent zero després de la segona transformació.
+lemma transformacio_conserva_zero_03_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (0 : Fin 4) (3 : Fin 4) = 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    r1Coefficient, r2Coefficient,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- L'entrada (3,0) continua sent zero després de la segona transformació.
+lemma transformacio_conserva_zero_30_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (3 : Fin 4) (0 : Fin 4) = 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    r1Coefficient, r2Coefficient,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma L3_M_R3_entry_03
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (0 : Fin 4) (3 : Fin 4) =
+      M 0 3 + r * M 1 3 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L3Transmon, R3Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma L3_M_R3_entry_30
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (3 : Fin 4) (0 : Fin 4) =
+      M 3 0 + r * M 3 1 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L3Transmon, R3Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma L2_M_R2_entry_31
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L2Transmon r * M) *
+      R2Transmon r) (3 : Fin 4) (1 : Fin 4) =
+      M 3 1 + r * M 3 2 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L2Transmon, R2Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- L'entrada (1,3) continua sent zero
+-- després de les dues primeres transformacions.
+lemma transformacio_conserva_zero_13_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (1 : Fin 4) (3 : Fin 4) = 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  · exact Or.inr (r1_elimina_acoblament Ec Ej ng n h3)
+
+-- L'entrada (3,1) continua sent zero
+-- després de les dues primeres transformacions.
+lemma transformacio_conserva_zero_31_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (3 : Fin 4) (1 : Fin 4) = 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  · exact Or.inl (by
+      rw [mul_comm]
+      exact r1_elimina_acoblament Ec Ej ng n h3)
+
+-- Les tres transformacions no creen un acoblament
+-- entre els nivells 0 i 3.
+theorem transformacio_conserva_zero_03
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (0 : Fin 4) (3 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_03]
+  rw [transformacio_conserva_zero_03_despres_R2]
+  rw [transformacio_conserva_zero_13_despres_R2
+    Ec Ej ng n h3]
+  ring
+
+theorem transformacio_conserva_zero_30
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (3 : Fin 4) (0 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_30]
+  rw [transformacio_conserva_zero_30_despres_R2]
+  rw [transformacio_conserva_zero_31_despres_R2
+    Ec Ej ng n h3]
+  ring
+
+-- La tercera transformació conserva el zero
+-- de l'acoblament entre els nivells 1 i 2.
+lemma L3_M_R3_entry_12
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (1 : Fin 4) (2 : Fin 4) =
+      M 1 2 := by
+  simp only [Matrix.mul_apply]
+  simp [L3Transmon, R3Transmon,
+    Fin.sum_univ_succ]
+
+theorem transformacio_conserva_zero_12
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (1 : Fin 4) (2 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_12]
+  rw [transformacio_conserva_zero_12_despres_R2
+    Ec Ej ng n h3 h2]
+
+lemma L3_M_R3_entry_21
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (2 : Fin 4) (1 : Fin 4) =
+      M 2 1 := by
+  simp only [Matrix.mul_apply]
+  simp [L3Transmon, R3Transmon,
+    Fin.sum_univ_succ]
+
+theorem transformacio_conserva_zero_21
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (2 : Fin 4) (1 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_21]
+  exact transformacio_conserva_zero_21_despres_R2
+    Ec Ej ng n h3 h2
+
+lemma L3_conserva_entrada_12
+    (M : Matrix (Fin 4) (Fin 4) ℝ) (r : ℝ) :
+    (L3Transmon r * M * R3Transmon r) 1 2 = M 1 2 := by
+  simp only [Matrix.mul_apply, L3Transmon, R3Transmon]
+  simp [Fin.sum_univ_succ]
+
+lemma L3_conserva_entrada_21
+    (M : Matrix (Fin 4) (Fin 4) ℝ) (r : ℝ) :
+    (L3Transmon r * M * R3Transmon r) 2 1 = M 2 1 := by
+  simp only [Matrix.mul_apply, L3Transmon, R3Transmon]
+  simp [Fin.sum_univ_succ]
+
+lemma L3_row3
+    (r : ℝ) (M : Matrix (Fin 4) (Fin 4) ℝ) :
+    ∀ j : Fin 4, (L3Transmon r * M) 3 j = M 3 j := by
+  intro j
+  rw [Matrix.mul_apply]
+  simp only [L3Transmon, Matrix.of_apply]
+  rw [Fin.sum_univ_succ]
+  simp only [Fin.sum_univ_succ]
+  norm_num
+
+lemma R3_col3
+    (r : ℝ) (M : Matrix (Fin 4) (Fin 4) ℝ) :
+    ∀ i : Fin 4, (M * R3Transmon r) i 3 = M i 3 := by
+  intro i
+  rw [Matrix.mul_apply]
+  simp only [R3Transmon, Matrix.of_apply]
+  rw [Fin.sum_univ_succ]
+  simp only [Fin.sum_univ_succ]
+  norm_num
+
+lemma L3_M_R3_entry_31
+    (M : Matrix (Fin 4) (Fin 4) ℝ) (r : ℝ) :
+    (L3Transmon r * M * R3Transmon r) 3 1 = M 3 1 := by
+  simp only [Matrix.mul_apply, L3Transmon, R3Transmon]
+  simp [Fin.sum_univ_succ]
+
+lemma L3_M_R3_entry_13
+    (M : Matrix (Fin 4) (Fin 4) ℝ) (r : ℝ) :
+    (L3Transmon r * M * R3Transmon r) 1 3 = M 1 3 := by
+  simp only [Matrix.mul_apply, L3Transmon, R3Transmon]
+  simp [Fin.sum_univ_succ]
+
+lemma transformacio_conserva_zero_13_despres_R3
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (1 : Fin 4) (3 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_13]
+  exact transformacio_conserva_zero_13_despres_R2
+    Ec Ej ng n h3
+
+lemma transformacio_conserva_zero_31_despres_R3
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (3 : Fin 4) (1 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_31]
+  exact transformacio_conserva_zero_31_despres_R2
+    Ec Ej ng n h3
+
+lemma L3_M_R3_entry_23
+    (M : Matrix (Fin 4) (Fin 4) ℝ) (r : ℝ) :
+    (L3Transmon r * M * R3Transmon r) 2 3 = M 2 3 := by
+  simp only [Matrix.mul_apply, L3Transmon, R3Transmon]
+  simp [Fin.sum_univ_succ]
+
+lemma L3_M_R3_entry_32
+    (M : Matrix (Fin 4) (Fin 4) ℝ) (r : ℝ) :
+    (L3Transmon r * M * R3Transmon r) 3 2 = M 3 2 := by
+  simp only [Matrix.mul_apply, L3Transmon, R3Transmon]
+  simp [Fin.sum_univ_succ]
+
+-- L'entrada (2,3) continua sent zero
+-- després de les dues primeres transformacions.
+lemma transformacio_conserva_zero_23_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (2 : Fin 4) (3 : Fin 4) = 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  · unfold r1Coefficient
+    field_simp
+    <;> ring
+
+-- L'entrada (3,2) continua sent zero
+-- després de les dues primeres transformacions.
+lemma transformacio_conserva_zero_32_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (3 : Fin 4) (2 : Fin 4) = 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  · unfold r1Coefficient
+    field_simp
+    <;> ring
+
+lemma transformacio_conserva_zero_23
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (2 : Fin 4) (3 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_23]
+  exact transformacio_conserva_zero_23_despres_R2
+    Ec Ej ng n h3
+
+lemma transformacio_conserva_zero_32
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        (3 : Fin 4) (2 : Fin 4) = 0 := by
+  rw [L3_M_R3_entry_32]
+  exact transformacio_conserva_zero_32_despres_R2
+    Ec Ej ng n h3
+
+lemma L2_M_R2_entry_10
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ)
+    (h : r * M 2 0 = 0) :
+    (L2Transmon r * M * R2Transmon r) 1 0 = M 1 0 := by
+  have hzero : r = 0 ∨ M 2 0 = 0 := mul_eq_zero.mp h
+  simp only [Matrix.mul_apply, L2Transmon, R2Transmon]
+  simp [Fin.sum_univ_succ, hzero]
+
+lemma L1_M_R1_entry_10
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    (L1Transmon r * M * R1Transmon r) 1 0 = M 1 0 := by
+  simp only [Matrix.mul_apply, L1Transmon, R1Transmon]
+  simp [Fin.sum_univ_succ]
+
+-- Definim la matriu transformada
+noncomputable def Hamiltonia4Transformada
+    (Ec Ej ng : ℝ)
+    (n : ℤ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  ((L3Transmon (r3Coefficient Ec Ej ng n) *
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))) *
+    R3Transmon (r3Coefficient Ec Ej ng n))
+
+lemma Hamiltonia4Transformada_apply
+    (Ec Ej ng : ℝ) (n : ℤ)
+    (i j : Fin 4) :
+    Hamiltonia4Transformada Ec Ej ng n i j =
+      (((L3Transmon (r3Coefficient Ec Ej ng n) *
+        (L2Transmon (r2Coefficient Ec Ej ng n) *
+          (L1Transmon (r1Coefficient Ec Ej ng n) *
+            Hamiltonia4RealMatrix Ec Ej ng n *
+            R1Transmon (r1Coefficient Ec Ej ng n)) *
+          R2Transmon (r2Coefficient Ec Ej ng n))) *
+        R3Transmon (r3Coefficient Ec Ej ng n)) i j) := by
+  rfl
+
+theorem r1_elimina_acoblament_10
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    Hamiltonia4Transformada Ec Ej ng n 1 0 = 0 := by
+  rw [Hamiltonia4Transformada_apply]
+  exact r3_elimina_acoblament_complet_10
+    Ec Ej ng n h3 h2 h1
+
+lemma r1_conserva_zero_20
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (L1Transmon (r1Coefficient Ec Ej ng n) *
+      Hamiltonia4RealMatrix Ec Ej ng n *
+      R1Transmon (r1Coefficient Ec Ej ng n))
+        (2 : Fin 4) (0 : Fin 4) = 0 := by
+  rw [Matrix.mul_apply]
+  simp only [L1Transmon]
+  simp only [Fin.sum_univ_succ]
+  rw [Matrix.mul_apply]
+  simp only [R1Transmon]
+  simp only [Fin.sum_univ_succ]
+  simp [Hamiltonia4RealMatrix]
+
+-- La primera transformació conserva l'acoblament
+-- entre els nivells 1 i 0.
+theorem r1_conserva_acoblament_10
+    (Ec Ej ng r : ℝ)
+    (n : ℤ) :
+    ((L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon r)
+        (1 : Fin 4) (0 : Fin 4) = -(Ej / 2) := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma L2_M_R2_entry_10_zero
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ)
+    (h : M 2 0 = 0) :
+    (L2Transmon r * M * R2Transmon r) 1 0 =
+      M 1 0 := by
+  simp only [Matrix.mul_apply, L2Transmon, R2Transmon]
+  simp only [Fin.sum_univ_succ]
+  simp [h]
+
+theorem transformacio_conserva_zero_10
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    Hamiltonia4Transformada Ec Ej ng n 1 0 = 0 := by
+  change
+    ((L3Transmon (r3Coefficient Ec Ej ng n) *
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        (L1Transmon (r1Coefficient Ec Ej ng n) *
+          Hamiltonia4RealMatrix Ec Ej ng n *
+          R1Transmon (r1Coefficient Ec Ej ng n)) *
+        R2Transmon (r2Coefficient Ec Ej ng n))) *
+      R3Transmon (r3Coefficient Ec Ej ng n))
+        1 0 = 0
+  rw [L3_M_R3_entry_10]
+  let M :=
+    L1Transmon (r1Coefficient Ec Ej ng n) *
+      Hamiltonia4RealMatrix Ec Ej ng n *
+      R1Transmon (r1Coefficient Ec Ej ng n)
+  have hM : M 2 0 = 0 := by
+    exact r1_conserva_zero_20 Ec Ej ng n
+  have hdiag :
+      (L2Transmon (r2Coefficient Ec Ej ng n) *
+        M * R2Transmon (r2Coefficient Ec Ej ng n))
+          1 1 =
+        energiaDiagonal Ec ng n 1 -
+          Ej ^ 2 /
+            (4 * (energiaDiagonal Ec ng n 2 -
+              Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) := by
+    simpa only [M] using
+      r2_correccio_diagonal_11 Ec Ej ng n h3 h2
+  rw [L2_M_R2_entry_10 M
+    (r2Coefficient Ec Ej ng n)
+    (by rw [hM]; ring)]
+  rw [hdiag]
+  have hentry :
+      M 1 0 = -(Ej / 2) := by
+    dsimp [M]
+    exact r1_conserva_acoblament_10
+      Ec Ej ng (r1Coefficient Ec Ej ng n) n
+  rw [hentry]
+  exact r3_elimina_acoblament
+    Ec Ej ng n h3 h2 h1
+
+-- Demostrem que és diagonal
+theorem Hamiltonia4Transformada_es_diagonal
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    ∀ i j : Fin 4, i ≠ j →
+      Hamiltonia4Transformada Ec Ej ng n i j = 0 := by
+  intro i j hij
+  fin_cases i <;> fin_cases j
+  all_goals
+    simp only
+    try contradiction
+  · exact r3_elimina_acoblament_complet_01
+      Ec Ej ng n h3 h2 h1
+  · exact transformacio_conserva_zero_02
+      Ec Ej ng n h3 h2
+  · exact transformacio_conserva_zero_03
+      Ec Ej ng n h3
+  · exact transformacio_conserva_zero_10
+      Ec Ej ng n h3 h2 h1
+  · exact transformacio_conserva_zero_12
+      Ec Ej ng n h3 h2
+  · exact transformacio_conserva_zero_13_despres_R3
+      Ec Ej ng n h3
+  · exact transformacio_conserva_zero_20
+      Ec Ej ng n h3 h2
+  · exact transformacio_conserva_zero_21
+      Ec Ej ng n h3 h2
+  · exact transformacio_conserva_zero_23
+      Ec Ej ng n h3
+  · exact transformacio_conserva_zero_30
+      Ec Ej ng n h3
+  · exact transformacio_conserva_zero_31_despres_R3
+      Ec Ej ng n h3
+  · exact transformacio_conserva_zero_32
+      Ec Ej ng n h3
+
+lemma L3_M_R3_entry_00
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (0 : Fin 4) (0 : Fin 4) =
+      M 0 0 + r * M 0 1 +
+        r * M 1 0 + r ^ 2 * M 1 1 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L3Transmon, R3Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma L2_M_R2_entry_00
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L2Transmon r * M) *
+      R2Transmon r) (0 : Fin 4) (0 : Fin 4) =
+      M 0 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L2Transmon, R2Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma L2_M_R2_entry_01
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L2Transmon r * M) *
+      R2Transmon r) (0 : Fin 4) (1 : Fin 4) =
+      M 0 1 + r * M 0 2 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L2Transmon, R2Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma transformacio_00_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (0 : Fin 4) (0 : Fin 4) =
+      energiaDiagonal Ec ng n 0 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma transformacio_01_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (0 : Fin 4) (1 : Fin 4) = -(Ej / 2) := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma transformacio_10_despres_R2
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (L2Transmon (r2Coefficient Ec Ej ng n) *
+      (L1Transmon (r1Coefficient Ec Ej ng n) *
+        Hamiltonia4RealMatrix Ec Ej ng n *
+        R1Transmon (r1Coefficient Ec Ej ng n)) *
+      R2Transmon (r2Coefficient Ec Ej ng n))
+        (1 : Fin 4) (0 : Fin 4) = -(Ej / 2) := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    L2Transmon, R2Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- Calculem el primer element diagonal de la
+-- matriu després de les tres transformacions.
+theorem Hamiltonia4Transformada_entry_00
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    Hamiltonia4Transformada Ec Ej ng n 0 0 =
+      energiaDiagonal Ec ng n 0 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 1 -
+            Ej ^ 2 /
+              (4 * (energiaDiagonal Ec ng n 2 -
+                Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))))) := by
+  rw [Hamiltonia4Transformada_apply]
+  rw [L3_M_R3_entry_00]
+
+  rw [transformacio_00_despres_R2]
+  rw [transformacio_01_despres_R2]
+  rw [transformacio_10_despres_R2]
+
+  rw [r2_correccio_diagonal_11
+    Ec Ej ng n h3 h2]
+
+  unfold r3Coefficient
+  field_simp [h1]
+  <;> ring
+
+lemma L3_M_R3_entry_11
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (1 : Fin 4) (1 : Fin 4) =
+      M 1 1 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L3Transmon, R3Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- Calculem el segon element diagonal de la
+-- matriu després de les tres transformacions.
+theorem Hamiltonia4Transformada_entry_11
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0) :
+    Hamiltonia4Transformada Ec Ej ng n 1 1 =
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) := by
+  rw [Hamiltonia4Transformada_apply]
+  rw [L3_M_R3_entry_11]
+  exact r2_correccio_diagonal_11
+    Ec Ej ng n h3 h2
+
+lemma L3_M_R3_entry_22
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (2 : Fin 4) (2 : Fin 4) =
+      M 2 2 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L3Transmon, R3Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+lemma L2_M_R2_entry_22
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L2Transmon r * M) *
+      R2Transmon r) (2 : Fin 4) (2 : Fin 4) =
+      M 2 2 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L2Transmon, R2Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- Calculem el tercer element diagonal de la
+-- matriu després de les tres transformacions.
+theorem Hamiltonia4Transformada_entry_22
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0) :
+    Hamiltonia4Transformada Ec Ej ng n 2 2 =
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 /
+          (4 * energiaDiagonal Ec ng n 3) := by
+  rw [Hamiltonia4Transformada_apply]
+  rw [L3_M_R3_entry_22]
+  rw [L2_M_R2_entry_22]
+  rw [r1_correccio_diagonal_22_explicita
+    Ec Ej ng n h3]
+
+-- La tercera transformació conserva el quart element diagonal.
+lemma L3_M_R3_entry_33
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L3Transmon r * M) *
+      R3Transmon r) (3 : Fin 4) (3 : Fin 4) =
+      M 3 3 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L3Transmon, R3Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- La segona transformació conserva el quart element diagonal.
+lemma L2_M_R2_entry_33
+    (M : Matrix (Fin 4) (Fin 4) ℝ)
+    (r : ℝ) :
+    ((L2Transmon r * M) *
+      R2Transmon r) (3 : Fin 4) (3 : Fin 4) =
+      M 3 3 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L2Transmon, R2Transmon,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- La primera transformació conserva el quart element diagonal.
+lemma L1_M_R1_entry_33
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (r : ℝ) :
+    ((L1Transmon r *
+      Hamiltonia4RealMatrix Ec Ej ng n) *
+      R1Transmon r) (3 : Fin 4) (3 : Fin 4) =
+      energiaDiagonal Ec ng n 3 := by
+  simp [Matrix.mul_apply, Fin.sum_univ_succ,
+    L1Transmon, R1Transmon,
+    Hamiltonia4RealMatrix,
+    Matrix.vecMul, Matrix.vecHead, Matrix.vecTail]
+  <;> ring
+
+-- Calculem el quart element diagonal de la
+-- matriu després de les tres transformacions.
+theorem Hamiltonia4Transformada_entry_33
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    Hamiltonia4Transformada Ec Ej ng n 3 3 =
+      energiaDiagonal Ec ng n 3 := by
+  rw [Hamiltonia4Transformada_apply]
+  rw [L3_M_R3_entry_33]
+  rw [L2_M_R2_entry_33]
+  exact L1_M_R1_entry_33
+    Ec Ej ng n (r1Coefficient Ec Ej ng n)
+
+noncomputable def Hamiltonia4Diagonal
+    (Ec Ej ng : ℝ)
+    (n : ℤ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  fun i j =>
+    if i = j then
+      if i.val = 0 then
+        energiaDiagonal Ec ng n 0 -
+          Ej ^ 2 /
+            (4 * (energiaDiagonal Ec ng n 1 -
+              Ej ^ 2 /
+                (4 * (energiaDiagonal Ec ng n 2 -
+                  Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3)))))
+      else if i.val = 1 then
+        energiaDiagonal Ec ng n 1 -
+          Ej ^ 2 /
+            (4 * (energiaDiagonal Ec ng n 2 -
+              Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3)))
+      else if i.val = 2 then
+        energiaDiagonal Ec ng n 2 -
+          Ej ^ 2 /
+            (4 * energiaDiagonal Ec ng n 3)
+      else
+        energiaDiagonal Ec ng n 3
+    else
+      0
+
+theorem Hamiltonia4Transformada_eq_diagonal
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    Hamiltonia4Transformada Ec Ej ng n =
+      Hamiltonia4Diagonal Ec Ej ng n := by
+  ext i j
+  by_cases hij : i = j
+  · subst j
+    fin_cases i
+    · simp [Hamiltonia4Diagonal,
+        Hamiltonia4Transformada_entry_00
+          Ec Ej ng n h3 h2 h1]
+    · simp [Hamiltonia4Diagonal,
+        Hamiltonia4Transformada_entry_11
+          Ec Ej ng n h3 h2]
+    · simp [Hamiltonia4Diagonal,
+        Hamiltonia4Transformada_entry_22
+          Ec Ej ng n h3]
+    · simp [Hamiltonia4Diagonal,
+        Hamiltonia4Transformada_entry_33]
+  · simp [Hamiltonia4Diagonal, hij]
+    exact Hamiltonia4Transformada_es_diagonal
+      Ec Ej ng n h3 h2 h1 i j hij
+
+theorem Hamiltonia4Transformada_det
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (hL1 : (L1Transmon (r1Coefficient Ec Ej ng n)).det = 1)
+    (hL2 : (L2Transmon (r2Coefficient Ec Ej ng n)).det = 1)
+    (hL3 : (L3Transmon (r3Coefficient Ec Ej ng n)).det = 1)
+    (hR1 : (R1Transmon (r1Coefficient Ec Ej ng n)).det = 1)
+    (hR2 : (R2Transmon (r2Coefficient Ec Ej ng n)).det = 1)
+    (hR3 : (R3Transmon (r3Coefficient Ec Ej ng n)).det = 1) :
+    (Hamiltonia4Transformada Ec Ej ng n).det =
+      (Hamiltonia4RealMatrix Ec Ej ng n).det := by
+  unfold Hamiltonia4Transformada
+  rw [Matrix.det_mul, Matrix.det_mul, Matrix.det_mul,
+      Matrix.det_mul, Matrix.det_mul, Matrix.det_mul]
+  simp [hL1, hL2, hL3, hR1, hR2, hR3]
 
 -- EN PROGRÉS / EN PROGRESO / IN PROGRESS
 
