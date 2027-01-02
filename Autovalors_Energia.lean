@@ -3300,6 +3300,269 @@ theorem Hamiltonia4Transformada_det
       Matrix.det_mul, Matrix.det_mul, Matrix.det_mul]
   simp [hL1, hL2, hL3, hR1, hR2, hR3]
 
+-- R2 té zeros per sobre de la diagonal.
+lemma R2_lower (r : ℝ) :
+    ∀ i j : Fin 4, i < j → R2Transmon r i j = 0 := by
+  intro i j hij
+  fin_cases i <;> fin_cases j <;>
+    norm_num [R2Transmon] at *
+
+-- R3 té zeros per sobre de la diagonal.
+lemma R3_lower (r : ℝ) :
+    ∀ i j : Fin 4, i < j → R3Transmon r i j = 0 := by
+  intro i j hij
+  fin_cases i <;> fin_cases j <;>
+    norm_num [R3Transmon] at *
+
+-- L2 té zeros per sota de la diagonal.
+lemma L2_upper (r : ℝ) :
+    ∀ i j : Fin 4, j < i → L2Transmon r i j = 0 := by
+  intro i j hij
+  fin_cases i <;> fin_cases j <;>
+    norm_num [L2Transmon] at *
+
+-- L3 té zeros per sota de la diagonal.
+lemma L3_upper (r : ℝ) :
+    ∀ i j : Fin 4, j < i → L3Transmon r i j = 0 := by
+  intro i j hij
+  fin_cases i <;> fin_cases j <;>
+    norm_num [L3Transmon] at *
+
+lemma R2_diag (r : ℝ) :
+    ∏ i : Fin 4, (R2Transmon r) i i = 1 := by
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  norm_num [R2Transmon]
+
+lemma R3_diag (r : ℝ) :
+    ∏ i : Fin 4, (R3Transmon r) i i = 1 := by
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  norm_num [R3Transmon]
+
+lemma L2_diag (r : ℝ) :
+    ∏ i : Fin 4, (L2Transmon r) i i = 1 := by
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  norm_num [L2Transmon]
+
+lemma L3_diag (r : ℝ) :
+    ∏ i : Fin 4, (L3Transmon r) i i = 1 := by
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  norm_num [L3Transmon]
+
+-- Determinants
+lemma R2_det (r : ℝ) :
+    (R2Transmon r).det = 1 := by
+  rw [Matrix.det_of_isLowerTriangular
+    (R2Transmon r) (R2_lower r)]
+  exact R2_diag r
+
+lemma R3_det (r : ℝ) :
+    (R3Transmon r).det = 1 := by
+  rw [Matrix.det_of_isLowerTriangular
+    (R3Transmon r) (R3_lower r)]
+  exact R3_diag r
+
+lemma L2_det (r : ℝ) :
+    (L2Transmon r).det = 1 := by
+  have h : (L2Transmon r).IsUpperTriangular := L2_upper r
+  rw [Matrix.det_of_upperTriangular h]
+  exact L2_diag r
+
+lemma L3_det (r : ℝ) :
+    (L3Transmon r).det = 1 := by
+  have h : (L3Transmon r).IsUpperTriangular := L3_upper r
+  rw [Matrix.det_of_upperTriangular h]
+  exact L3_diag r
+
+lemma R1_det (r : ℝ) :
+    (R1Transmon r).det = 1 := by
+  rw [Matrix.det_of_isLowerTriangular
+    (R1Transmon r) (R1_lower r)]
+  exact R1_diag r
+
+-- L1 és triangular superior.
+lemma L1_upper (r : ℝ) :
+    (L1Transmon r).IsUpperTriangular := by
+  intro i j hij
+  fin_cases i <;> fin_cases j <;>
+    norm_num [L1Transmon] at *
+
+lemma L1_det (r : ℝ) :
+    (L1Transmon r).det = 1 := by
+  rw [Matrix.det_of_isUpperTriangular
+    (L1_upper r)]
+  exact L1_diag r
+
+-- Teorema global conservació determinant
+theorem Hamiltonia4Transformada_det_global
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    (Hamiltonia4Transformada Ec Ej ng n).det =
+      (Hamiltonia4RealMatrix Ec Ej ng n).det := by
+  unfold Hamiltonia4Transformada
+  rw [Matrix.det_mul, Matrix.det_mul,
+      Matrix.det_mul, Matrix.det_mul,
+      Matrix.det_mul, Matrix.det_mul]
+  simp [L1_det, R1_det, L2_det, R2_det,
+    L3_det, R3_det]
+
+lemma Hamiltonia4Diagonal_eq_diagonal
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    Hamiltonia4Diagonal Ec Ej ng n =
+      Matrix.diagonal
+        (fun i : Fin 4 =>
+          Hamiltonia4Diagonal Ec Ej ng n i i) := by
+  ext i j
+  by_cases hij : i = j
+  · subst j
+    simp
+  · simp [Hamiltonia4Diagonal, hij]
+
+theorem Hamiltonia4Diagonal_det
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    (Hamiltonia4Diagonal Ec Ej ng n).det =
+      ∏ i : Fin 4, Hamiltonia4Diagonal Ec Ej ng n i i := by
+  rw [Hamiltonia4Diagonal_eq_diagonal Ec Ej ng n h3 h2 h1]
+  rw [Matrix.det_diagonal]
+  simp
+
+theorem Hamiltonia4_det_producte_pivots
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    (Hamiltonia4RealMatrix Ec Ej ng n).det =
+      ∏ i : Fin 4, Hamiltonia4Diagonal Ec Ej ng n i i := by
+  rw [← Hamiltonia4Transformada_det_global]
+  rw [Hamiltonia4Transformada_eq_diagonal
+    Ec Ej ng n h3 h2 h1]
+  exact Hamiltonia4Diagonal_det Ec Ej ng n h3 h2 h1
+
+theorem Hamiltonia4_det_formula_explicita
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    (Hamiltonia4RealMatrix Ec Ej ng n).det =
+      (energiaDiagonal Ec ng n 0 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 1 -
+            Ej ^ 2 /
+              (4 * (energiaDiagonal Ec ng n 2 -
+                Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))))))
+      *
+      (energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))))
+      *
+      (energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))
+      *
+      energiaDiagonal Ec ng n 3 := by
+  rw [Hamiltonia4_det_producte_pivots
+    Ec Ej ng n h3 h2 h1]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  rw [Fin.prod_univ_succ]
+  simp [Hamiltonia4Diagonal]
+  ring
+
+theorem Hamiltonia4Transformada_trace
+    (Ec Ej ng : ℝ)
+    (n : ℤ)
+    (h3 : energiaDiagonal Ec ng n 3 ≠ 0)
+    (h2 :
+      energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3) ≠ 0)
+    (h1 :
+      energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))) ≠ 0) :
+    Matrix.trace (Hamiltonia4Transformada Ec Ej ng n) =
+      (energiaDiagonal Ec ng n 0 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 1 -
+            Ej ^ 2 /
+              (4 * (energiaDiagonal Ec ng n 2 -
+                Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))))))
+      +
+      (energiaDiagonal Ec ng n 1 -
+        Ej ^ 2 /
+          (4 * (energiaDiagonal Ec ng n 2 -
+            Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3))))
+      +
+      (energiaDiagonal Ec ng n 2 -
+        Ej ^ 2 / (4 * energiaDiagonal Ec ng n 3)) +
+      energiaDiagonal Ec ng n 3 := by
+  simp [Matrix.trace, Fin.sum_univ_succ,
+    Hamiltonia4Transformada_entry_00,
+    Hamiltonia4Transformada_entry_11,
+    Hamiltonia4Transformada_entry_22,
+    Hamiltonia4Transformada_entry_33,
+    Hamiltonia4Diagonal,
+    h3, h2, h1]
+  <;> ring
+
+theorem Hamiltonia4RealMatrix_trace
+    (Ec Ej ng : ℝ)
+    (n : ℤ) :
+    Matrix.trace (Hamiltonia4RealMatrix Ec Ej ng n) =
+      energiaDiagonal Ec ng n 0 +
+      energiaDiagonal Ec ng n 1 +
+      energiaDiagonal Ec ng n 2 +
+      energiaDiagonal Ec ng n 3 := by
+  simp [Matrix.trace, Fin.sum_univ_succ,
+    Hamiltonia4RealMatrix]
+  ring
+
 -- EN PROGRÉS / EN PROGRESO / IN PROGRESS
 
 end Espectre_Transmon
